@@ -19,6 +19,7 @@ from ayon_max.api.lib import (
     get_default_render_folder,
     get_multipass_setting,
     get_vray_settings,
+    is_vray_exr_saverawfile,
 )
 
 
@@ -66,20 +67,12 @@ class RenderSettings(object):
         """
 
         self._project_settings = project_settings
-        self._data = data if data else {}
-        self.img_fmt = self.image_format
-
-    @property
-    def project_settings(self):
         if not self._project_settings:
             self._project_settings = get_project_settings(
                 get_current_project_name()
             )
-        return self._project_settings
+        self._data = data if data else {}
 
-    @property
-    def image_format(self):
-        return self.project_settings["max"]["RenderSettings"]["image_format"]   # noqa
     def set_render_camera(self, selection):
         for sel in selection:
             # to avoid Attribute Error from pymxs wrapper
@@ -92,7 +85,7 @@ class RenderSettings(object):
         # Set output paths for current workfile using project settings templates.
         file = rt.maxFileName
         # Resolve project settings used for output path formatting.
-        setting = self.project_settings
+        setting = self._project_settings
         container = self._data["instance_node"]
         render_folder = get_default_render_folder(self._data, setting)
         filename, _ = os.path.splitext(file)
@@ -107,23 +100,24 @@ class RenderSettings(object):
         width = folder_attributes.get("resolutionWidth")
         height = folder_attributes.get("resolutionHeight")
         # Set Frame Range
-        frame_start = folder_attributes.get("frame_start")
-        frame_end = folder_attributes.get("frame_end")
+        frame_start = folder_attributes.get("frameStart")
+        frame_end = folder_attributes.get("frameEnd")
         set_render_frame_range(frame_start, frame_end)
         # get the production render
         renderer = get_current_renderer()
         renderer_name = str(renderer).split(":")[0]
 
+        img_fmt = self._project_settings["max"]["RenderSettings"]["image_format"]   # noqa
         output = os.path.join(output_dir, container)
         try:
             aov_separator = self._aov_chars[(
-                self.project_settings["max"]
-                                     ["RenderSettings"]
-                                     ["aov_separator"]
+                self._project_settings["max"]
+                                      ["RenderSettings"]
+                                      ["aov_separator"]
             )]
         except KeyError:
             aov_separator = "."
-        output_filename = f"{output}..{self.image_format}"
+        output_filename = f"{output}..{img_fmt}"
         output_filename = output_filename.replace("{aov_separator}",
                                                   aov_separator)
         multipass_enabled = get_multipass_setting(renderer_name, setting)
@@ -138,32 +132,48 @@ class RenderSettings(object):
 
         elif is_supported_renderer(renderer_name):
             rt.rendOutputFilename = output_filename
-            self.render_element_layer(output, width, height, self.image_format)
+            self.render_element_layer(output, width, height, img_fmt)
 
         elif renderer_name.startswith("V_Ray_"):
             vr_settings = get_vray_settings(renderer_name, renderer)
             vr_settings.output_force32bit_3dsmax_vfb = True
             vr_settings.output_splitgbuffer = multipass_enabled
-            if self.image_format == "exr":
+            if img_fmt == "exr":
                 vr_settings.output_saverawfile = True
-                vr_settings.output_rawfilename = f"{output}.{self.image_format}"
+                vr_settings.output_rawfilename = f"{output}.{img_fmt}"
+            else:
+                if hasattr(vr_settings, "output_saverawfile"):
+                    vr_settings.output_saverawfile = False
+                if hasattr(vr_settings, "output_rawfilename"):
+                    vr_settings.output_rawfilename = ""
 
             if multipass_enabled:
                 rt.rendOutputFilename = output_filename
-                vr_settings.output_splitfilename = f"{output}.{self.image_format}"
+                vr_settings.output_splitfilename = f"{output}.{img_fmt}"
             else:
-                rt.rendOutputFilename = f"{output}_tmp..{self.image_format}"
-            self.render_element_layer(output, width, height, self.image_format)
+                # Keep the scene render output in sync with the current
+                # naming even when raw EXR is the actual beauty output. It is
+                # not written while `rendSaveFile` is off.
+                rt.rendOutputFilename = f"{output}..{img_fmt}"
+                # Do not keep a split filename from a previous publish. A
+                # stale value would wrongly make the beauty pass look like it
+                # is not written (issue #138).
+                if hasattr(vr_settings, "output_splitfilename"):
+                    vr_settings.output_splitfilename = ""
+
+            self.render_element_layer(output, width, height, img_fmt)
         # TODO: supports multipass for different renderers
         elif renderer_name == "Redshift_Renderer":
             rt.rendOutputFilename = output_filename
             rt.renderers.production.separateAovFiles = multipass_enabled
-            if self.image_format == "exr" and multipass_enabled:
+            if img_fmt == "exr" and multipass_enabled:
                 rt.renderers.production.OutputExrMultipart = multipass_enabled
 
         # prevent rendering extra files when using V-Ray
-        rt.rendSaveFile = True if not renderer_name.startswith("V_Ray_") else False
-
+        rt.rendSaveFile = not (
+            renderer_name.startswith("V_Ray_")
+            and is_vray_exr_saverawfile(img_fmt, vr_settings)
+        )
         rt.renderSceneDialog.update()
 
     def arnold_setup(self, output_dir, container, multipass_enabled):
@@ -174,6 +184,9 @@ class RenderSettings(object):
         render_camera = rt.viewport.GetCamera()
         if render_camera:
             arv.setOption("Camera", str(render_camera))
+
+        # TODO: add AOVs and extension
+        img_fmt = self._project_settings["max"]["RenderSettings"]["image_format"]   # noqa
         # TODO: enhance this maxscript to make sure it supports separate AOVs
         # with Arnold drivers.
         setup_cmd = (
@@ -183,7 +196,7 @@ class RenderSettings(object):
         aovmgr = renderers.current.AOVManager
         aovmgr.drivers = #()
         aovmgr.outputPath = "{output_dir}"
-        img_fmt = "{self.image_format}"
+        img_fmt = "{img_fmt}"
         if img_fmt == "png" then driver = ArnoldPNGDriver()
         if img_fmt == "jpg" then driver = ArnoldJPEGDriver()
         if img_fmt == "exr" then driver = ArnoldEXRDriver()
@@ -218,7 +231,8 @@ class RenderSettings(object):
 
     def get_render_output(self, container, output_dir):
         output = os.path.join(output_dir, container)
-        output_filename = f"{output}..{self.image_format}"
+        img_fmt = self._project_settings["max"]["RenderSettings"]["image_format"]   # noqa
+        output_filename = f"{output}..{img_fmt}"
         return output_filename
 
     def get_render_element(self):
@@ -242,12 +256,13 @@ class RenderSettings(object):
         render_elem_num = render_elem.NumRenderElements()
         if render_elem_num < 0:
             return
+        img_fmt = self._project_settings["max"]["RenderSettings"]["image_format"]   # noqa
 
         for i in range(render_elem_num):
             renderlayer_name = render_elem.GetRenderElement(i)
             target, renderpass = str(renderlayer_name).split(":")
             camera = camera.replace(":", "_")
-            aov_name = f"{output}_{camera}_{renderpass}..{self.image_format}"
+            aov_name = f"{output}_{camera}_{renderpass}..{img_fmt}"
             render_element_list.append(aov_name)
         return render_element_list
 
@@ -265,18 +280,20 @@ class RenderSettings(object):
         render_elem_num = render_elem.NumRenderElements()
         if render_elem_num < 0:
             return
+        ext = self._project_settings["max"]["RenderSettings"]["image_format"]   # noqa
 
         for i in range(render_elem_num):
             renderlayer_name = render_elem.GetRenderElement(i)
             target, renderpass = str(renderlayer_name).split(":")
-            aov_name = f"{directory}_{camera}_{renderpass}..{self.image_format}"
+            aov_name = f"{directory}_{camera}_{renderpass}..{ext}"
             render_elem.SetRenderElementFileName(i, aov_name)
 
-    def batch_render_layers_by_multi_camera(self, cameras):
+    def batch_render_layers_by_multi_camera(self, output_dir, cameras):
         """Get the list of renderlayers for the multi-camera from batch render
         manager.
 
         Args:
+            output_dir (str): output render directory
             cameras (list): Cameras to create render layers for.
 
         Returns:
@@ -284,18 +301,8 @@ class RenderSettings(object):
         """
         outputs = list()
         container = self._data["instance_node"]
-        render_folder = get_default_render_folder(self._data, self.project_settings)
-        sync_name = self._data.get("sync_current_workfile_name", True)
-        filename, _ = os.path.splitext(rt.MaxFileName)
-        render_output = rt.rendOutputFilename
-        if render_output:
-            output_dir = os.path.dirname(render_output)
-        else:
-            output_dir = (
-                os.path.join(render_folder, filename.strip("."))
-                if sync_name else render_folder
-            )
         output = os.path.join(output_dir, container)
+        img_fmt = self._project_settings["max"]["RenderSettings"]["image_format"]   # noqa
         for cam in cameras:
             camera = rt.getNodeByName(cam)
             layer_no = rt.batchRenderMgr.FindView(cam)
@@ -307,6 +314,6 @@ class RenderSettings(object):
             # use camera name as renderlayer name
             renderlayer.name = cam
             cam = cam.replace(":", "_")
-            renderlayer.outputFilename = f"{output}_{cam}..{self.image_format}"
+            renderlayer.outputFilename = f"{output}_{cam}..{img_fmt}"
             outputs.append(renderlayer.outputFilename)
         return outputs

@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import pyblish.api
 import ayon_api
-from typing import Dict
+from typing import Dict, Any
 
 import pymxs
 from pymxs import runtime as rt
@@ -13,6 +13,8 @@ from ayon_max.api import colorspace
 from ayon_max.api.lib import (
     get_max_version,
     get_current_renderer,
+    get_vray_settings,
+    is_vray_exr_saverawfile,
 )
 from ayon_max.api.lib_rendersettings import RenderSettings
 from ayon_max.api.lib_renderproducts import RenderProducts
@@ -56,9 +58,6 @@ class CollectRender(pyblish.api.InstancePlugin):
 
         filepath = context.data["currentFile"]
 
-        instance.data["sync_current_workfile_name"] = (
-            self.sync_current_workfile_name
-        )
         if self.sync_current_workfile_name:
             filename = os.path.basename(filepath)
             filename_pattern = os.path.splitext(filename)[0].strip(".")
@@ -74,7 +73,8 @@ class CollectRender(pyblish.api.InstancePlugin):
         renderer_name = str(renderer).split(":")[0]
         renderproducts = RenderProducts(context.data["project_settings"])
         img_format = renderproducts.image_format()
-        files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products()
+        expected_frames = instance.data.get("expectedFrameRange")
+        files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products(expected_frames)
 
 
         camera = rt.viewport.GetCamera()
@@ -91,13 +91,23 @@ class CollectRender(pyblish.api.InstancePlugin):
                                         " one renderable camera in container")
 
             sel_cam = [camera.name for camera in get_cameras_from_node(cameras)]
+
+            render_output = self.get_render_output(
+                renderer,
+                renderer_name,
+                img_format,
+                context.data["project_settings"]
+            )
+            render_dir = os.path.dirname(render_output)
             render_settings = RenderSettings(data=instance.data)
-            outputs = render_settings.batch_render_layers_by_multi_camera(sel_cam)
+            outputs = render_settings.batch_render_layers_by_multi_camera(
+                render_dir, sel_cam
+            )
 
             instance.data["cameras"] = sel_cam
 
             files_by_aov = renderproducts.get_multiple_render_products(
-                outputs, sel_cam
+                outputs, sel_cam, expected_frames
             )
 
         if "expectedFiles" not in instance.data:
@@ -213,6 +223,39 @@ class CollectRender(pyblish.api.InstancePlugin):
             "sceneView": view,
             "colorspace": colorspace_mgr.RenderingColorSpace
         }
+
+    def get_render_output(
+            self,
+            renderer: Any,
+            renderer_name: str,
+            img_format: str,
+            project_settings: Dict
+        ) -> str:
+        """Get render output path for the given renderer and instance.
+
+        Args:
+            renderer (Any, rt.Renderers.current): The renderer to get the
+                output path from.
+            renderer_name (str): The name of the renderer.
+            img_format (str): The image format.
+            project_settings (Dict): The project settings.
+
+        Returns:
+            str: The render output path.
+        """
+        if renderer_name == "Redshift_Renderer":
+            return rt.rendOutputFilename
+        elif renderer_name == "Arnold_Renderer":
+            return renderer.AOVManager.outputPath
+        elif renderer_name.startswith("V_Ray_"):
+            vr_settings = get_vray_settings(renderer_name, renderer)
+            if is_vray_exr_saverawfile(img_format, vr_settings):
+                # Raw EXR writes the beauty pass through the raw output.
+                return vr_settings.output_rawfilename or rt.rendOutputFilename
+            # Without the raw output V-Ray writes the beauty pass through
+            # the max render output instead of the split output.
+            return rt.rendOutputFilename
+        return rt.rendOutputFilename
 
     def _precollect_required_data(self, instance: pyblish.api.Instance) -> None:
         """Ensure required data is present.

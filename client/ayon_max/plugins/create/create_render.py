@@ -32,6 +32,7 @@ class CreateRender(MaxCreator):
         filename, _ = os.path.splitext(file)
         instance_data["original_workfile_pattern"] = filename.strip(".")
         instance_data["multiCamera"] = pre_create_data.get("multi_cam")
+        instance_data["families"] = self.get_published_families()
         num_of_renderlayer = rt.batchRenderMgr.numViews
         if num_of_renderlayer > 0:
             rt.batchRenderMgr.DeleteView(num_of_renderlayer)
@@ -56,7 +57,10 @@ class CreateRender(MaxCreator):
             for sel in self.selected_nodes:
                 name = sel.name
                 selected_nodes_name.append(name)
-            render_settings.batch_render_layers_by_multi_camera(selected_nodes_name)
+            output_dir = os.path.dirname(rt.rendOutputFilename)
+            render_settings.batch_render_layers_by_multi_camera(
+                output_dir, selected_nodes_name
+            )
 
     def get_instance_attr_defs(self):
         render_target_items: dict[str, str] = {
@@ -78,3 +82,6 @@ class CreateRender(MaxCreator):
                     label="Multiple Cameras Submission",
                     default=False),
         ]
+
+    def get_published_families(self):
+        return ["maxrender", "supports.customFrameRange"]

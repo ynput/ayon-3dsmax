@@ -7,7 +7,14 @@ from operator import attrgetter
 import json
 from typing import Generator, List
 
-from ayon_core.host import HostBase, IWorkfileHost, ILoadHost, IPublishHost
+from ayon_core.host import (
+    ContextChangeData,
+    ContextChangeReason,
+    HostBase,
+    ILoadHost,
+    IPublishHost,
+    IWorkfileHost,
+)
 
 from ayon_core.lib import (
     register_event_callback,
@@ -17,6 +24,7 @@ import pyblish.api
 from ayon_core.pipeline import (
     register_creator_plugin_path,
     register_loader_plugin_path,
+    register_inventory_action_path,
     register_workfile_build_plugin_path,
     AVALON_CONTAINER_ID,
     AYON_CONTAINER_ID,
@@ -79,11 +87,14 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
         )
 
     def install(self):
+        _disable_dirty_notification_monitor()
+
         pyblish.api.register_host("max")
 
         pyblish.api.register_plugin_path(PUBLISH_PATH)
         register_loader_plugin_path(LOAD_PATH)
         register_creator_plugin_path(CREATE_PATH)
+        register_inventory_action_path(INVENTORY_PATH)
         register_workfile_build_plugin_path(WORKFILE_BUILD_PATH)
 
         _set_project()
@@ -93,6 +104,7 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
         register_event_callback("new", on_new)
         register_event_callback("workfile.open.before", on_before_open)
         register_event_callback("workfile.open.after", on_after_open)
+        register_event_callback("save", on_save)
         register_event_callback("before.save", before_save)
         register_event_callback("taskChanged", self.on_task_changed)
         self._has_been_setup = True
@@ -207,10 +219,27 @@ attributes "AYONContext"
             context = "{}"
         return json.loads(context)
 
+    def _after_context_change(self, context_change_data: ContextChangeData):
+        """Offer to match the scene to the new context when saving into it.
+
+        Args:
+            context_change_data (ContextChangeData): Object with information
+                about context change.
+        """
+        super()._after_context_change(context_change_data)
+        if lib.is_headless():
+            return
+
+        if context_change_data.reason == ContextChangeReason.workfile_save:
+            lib.prompt_reset_context()
+
     def on_task_changed(self):
         if lib.is_headless():
             return
 
+        self._update_menu_context_label()
+
+    def _update_menu_context_label(self):
         ayon_menu = self.menu
         if ayon_menu is None or ayon_menu.menu is None:
             return
@@ -391,6 +420,10 @@ def _set_project():
         return
 
     workdir = os.getenv("AYON_WORKDIR")
+    if not workdir:
+        log.warning("AYON_WORKDIR is not set. "
+                    "Skipping to set the current project folder.")
+        return
     os.makedirs(workdir, exist_ok=True)
     rt.pathConfig.setCurrentProjectFolder(workdir)
 
@@ -405,6 +438,20 @@ def _set_project():
 
     # avoid glitching viewport
     rt.viewport.ResetAllViews()
+
+
+def _disable_dirty_notification_monitor():
+    """Turn off the 'DirtyNotificationEventMonitor' of pymxs."""
+    # Workaround for 3ds Max 2027+, fixes
+    #   https://github.com/ynput/ayon-3dsmax/issues/213
+    # - pymxs registers a 'sys.monitoring' tool with Python callbacks on
+    #   every Python function call, in every thread. It makes Python code
+    #   much slower and makes Python code in worker threads fail to start.
+    import pymxs
+
+    monitor = getattr(pymxs, "_DirtyNotificationEventMonitorInstance", None)
+    if monitor is not None:
+        monitor.terminate()
 
 
 def _set_autobackup_dir():
@@ -434,6 +481,10 @@ def before_save(event):
 
     if not max_filename_before:
         # Saving from a new unsaved file, no need to check for changes.
+        return
+
+    if not max_filename_after:
+        # The event carries no filename, nothing to compare against.
         return
 
     if max_filename_before != max_filename_after:
