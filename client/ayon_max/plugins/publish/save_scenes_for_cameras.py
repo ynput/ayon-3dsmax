@@ -42,6 +42,22 @@ class SaveScenesForCamera(pyblish.api.InstancePlugin):
         new_folder = f"{current_folder}_{filename}"
         os.makedirs(new_folder, exist_ok=True)
         render_settings = RenderSettings(data=instance.data)
+
+        # `CollectFramesFixDefMax` decides which frames have to be rendered when
+        # frames to fix are used; the remaining frames are copied from the
+        # previous published version by `ExtractLastPublished`. The frames are
+        # embedded into the batch script below because it is executed in a
+        # separate 3dsmaxbatch process.
+        frames_to_render = instance.data.get("frames_to_render")
+        if frames_to_render:
+            self.log.info(
+                "Multi camera render, rendering only: %s", frames_to_render
+            )
+            frames_expression = str(list(frames_to_render))
+        else:
+            frames_expression = (
+                "range(int(rt.rendStart), int(rt.rendEnd) + 1)")
+
         for camera in cameras:
             new_output = render_settings.get_batch_render_output(camera)       # noqa
             new_output = new_output.replace("\\", "/")
@@ -109,17 +125,21 @@ if renderer_name.startswith("V_Ray_"):
 
 rt.saveMaxFile(new_filepath)
 base, extension = os.path.splitext(new_output)
-if renderer_name.startswith("Arnold"):
-    base = base.strip(".")
+# `new_output` still carries the double dot of the batch render pattern
+# ("..._PhysCamera001..exr"). The expected files are normalized to a single
+# dot by `reformat_filename()`, so the per frame files rendered here have to
+# use the same name, otherwise the publish cannot find them.
+base = base.rstrip(".")
 if not farm:
-    for frame in range(int(rt.rendStart), int(rt.rendEnd) + 1):
+    for frame in {render_frames}:
         output_file = f"{{base}}.{{frame:04d}}{{extension}}"
         rt.render(outputFile=output_file, camera=target_camera_node,frame=frame, vfb=False)
         """).format(new_filepath=new_filepath,
                     new_output=new_output,
                     camera=camera,
                     ext=fmt,
-                    farm=instance.data.get("farm"))
+                    farm=instance.data.get("farm"),
+                    render_frames=frames_expression)
             scripts.append(script)
         maxbatch_exe = self.get_maxbatch_executable()
         with tempfile.TemporaryDirectory() as tmp_dir_name:
