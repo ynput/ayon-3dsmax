@@ -30,6 +30,18 @@ from ayon_core.pipeline import (
     AYON_CONTAINER_ID,
     get_current_project_name
 )
+# TODO: Import directly once 'package.py' requires an ayon-core version
+#   with task in-use notification (ynput/ayon-core#2160). Until then the
+#   addon also works with older ayon-core versions.
+try:
+    from ayon_core.pipeline.workfile.task_usage import (
+        install_task_usage_tracker,
+    )
+    from ayon_core.tools.task_in_use import install_task_in_use_notifier
+    HAS_TASK_IN_USE = True
+except ImportError:
+    HAS_TASK_IN_USE = False
+
 from ayon_max.api.menu import AYONMenu
 from ayon_core.settings import get_project_settings
 from ayon_max.api import lib
@@ -109,6 +121,9 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
         register_event_callback("taskChanged", self.on_task_changed)
         self._has_been_setup = True
         self._register_callbacks()
+        if HAS_TASK_IN_USE and not lib.is_headless():
+            install_task_in_use_notifier()
+            install_task_usage_tracker(self)
 
     def workfile_has_unsaved_changes(self):
         return rt.getSaveRequired()
