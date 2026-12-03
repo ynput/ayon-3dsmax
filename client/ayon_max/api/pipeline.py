@@ -128,6 +128,7 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
 
     def create_new_workfile(self, new_workfile_context):
         rt.resetMaxFile(rt.Name("noPrompt"))
+        _set_project()
         _on_scene_new()
 
     def get_current_workfile(self):
