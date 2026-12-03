@@ -58,6 +58,7 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
 
     name = "max"
     menu = None
+    supports_new_workfile = True
 
     def __init__(self):
         super(MaxHost, self).__init__()
@@ -124,6 +125,10 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
         rt.checkForSave()
         rt.loadMaxFile(filepath)
         return filepath
+
+    def create_new_workfile(self, new_workfile_context):
+        rt.resetMaxFile(rt.Name("noPrompt"))
+        _on_scene_new()
 
     def get_current_workfile(self):
         if not rt.maxFileName or not rt.maxFilePath:
