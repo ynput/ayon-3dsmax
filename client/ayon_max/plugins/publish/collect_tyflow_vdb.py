@@ -6,7 +6,15 @@ import re
 import pyblish.api
 from pymxs import runtime as rt
 
+from ayon_core.pipeline.create import PRODUCT_NAME_ALLOWED_SYMBOLS
 from ayon_max.api.lib import get_tyflow_export_operators
+
+# Symbols which are not allowed in a product name, they are replaced
+#   by an underscore to keep the product name and the exported VDB
+#   filenames valid.
+_DISALLOWED_PRODUCT_NAME_SYMBOLS = re.compile(
+    "[^{}]".format(PRODUCT_NAME_ALLOWED_SYMBOLS)
+)
 
 
 class CollectTyFlowVDBData(pyblish.api.InstancePlugin):
@@ -147,6 +155,13 @@ class CollectTyFlowVDBData(pyblish.api.InstancePlugin):
         unique.
         """
         operator_name = re.sub(r"\s+", "_", operator_name)
+        # TyFlow operator names are arbitrary, product names are not.
+        operator_name = _DISALLOWED_PRODUCT_NAME_SYMBOLS.sub(
+            "_", operator_name)
+        operator_name = re.sub(r"_{2,}", "_", operator_name).strip("_")
+        if not operator_name:
+            # The operator name consists of disallowed symbols only.
+            operator_name = "vdb"
         operator_pattern = r"\{operator\}"
         if re.search(operator_pattern, product_name_template, re.IGNORECASE):
             return re.sub(

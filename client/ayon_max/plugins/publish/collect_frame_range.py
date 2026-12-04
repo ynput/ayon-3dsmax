@@ -31,8 +31,12 @@ class CollectFrameRange(pyblish.api.InstancePlugin):
             instance.data["frameEndHandle"] = rt.getProperty(operator, "frameEnd")
         elif "tyflow_vdb" in instance.data["families"]:
             operator = instance.data["operator"]
-            instance.data["frameStartHandle"] = rt.getProperty(operator, "timingIntervalStart")
-            instance.data["frameEndHandle"] = rt.getProperty(operator, "timingIntervalEnd")
+            # The TyFlow timing interval values have to be cast to int so
+            #   they can be compared with the folder frame range.
+            instance.data["frameStartHandle"] = int(
+                rt.getProperty(operator, "timingIntervalStart"))
+            instance.data["frameEndHandle"] = int(
+                rt.getProperty(operator, "timingIntervalEnd"))
         else:
             instance.data["frameStartHandle"] = int(rt.animationRange.start)
             instance.data["frameEndHandle"] = int(rt.animationRange.end)

@@ -60,7 +60,7 @@ class ExtractTyFlowVDB(publish.Extractor):
                 self._export_vdb_frame(operator, frame)
 
         files = self._get_exported_files(
-            stagingdir, start_frame, end_frame)
+            stagingdir, product_name, start_frame, end_frame)
 
         representation = {
             "name": "vdb",
@@ -89,11 +89,13 @@ class ExtractTyFlowVDB(publish.Extractor):
             f"Exporting VDB frame {frame} with '{operator.name}'...")
         rt.sliderTime = frame
 
-    def _get_exported_files(self, stagingdir, start_frame, end_frame):
+    def _get_exported_files(
+            self, stagingdir, product_name, start_frame, end_frame):
         """Get the exported VDB files and validate the frame range.
 
         Args:
             stagingdir (str): Directory where the VDB files were written.
+            product_name (str): Product name used for the exported files.
             start_frame (int): Expected first frame.
             end_frame (int): Expected last frame.
 
@@ -104,16 +106,25 @@ class ExtractTyFlowVDB(publish.Extractor):
         for filename in os.listdir(stagingdir):
             if not filename.lower().endswith(".vdb"):
                 continue
-            exported_files.append(
-                (self._get_frame_from_filename(filename), filename)
-            )
+            if not self._matches_product_name(
+                    os.path.splitext(filename)[0], product_name):
+                # Files of other products, or files left over from a
+                #   previous run, must not be published.
+                continue
+            frame = self._get_frame_from_filename(filename)
+            if frame is None and start_frame == end_frame:
+                # A single frame export does not have to contain the
+                #   frame number in the filename.
+                frame = start_frame
+            exported_files.append((frame, filename))
         exported_files.sort(key=lambda item: (item[0] is None, item[0] or 0))
 
         if not exported_files:
             raise PublishError(
-                "No VDB files were exported to '{}'. Make sure the TyFlow "
-                "flow is simulated and that an 'Export VDB' operator is "
-                "added to the instance.".format(stagingdir)
+                "No VDB files for product '{}' were exported to '{}'. Make "
+                "sure the TyFlow flow is simulated and that an 'Export "
+                "VDB' operator is added to the instance.".format(
+                    product_name, stagingdir)
             )
 
         filenames = [filename for _, filename in exported_files]
@@ -134,6 +145,27 @@ class ExtractTyFlowVDB(publish.Extractor):
                 )
             )
         return filenames
+
+    @staticmethod
+    def _matches_product_name(filename_stem, product_name):
+        """Check whether an exported VDB file belongs to the product.
+
+        TyFlow writes the files by appending the frame number to the
+        filename it was given, optionally separated by '_', '.' or '-'.
+
+        Args:
+            filename_stem (str): Filename without the '.vdb' extension.
+            product_name (str): Product name used for the export.
+
+        Returns:
+            bool: Whether the file was written for the product.
+        """
+        if filename_stem == product_name:
+            return True
+        if not filename_stem.startswith(product_name):
+            return False
+        suffix = filename_stem[len(product_name):]
+        return bool(re.fullmatch(r"[_.\-]?\d+", suffix))
 
     @staticmethod
     def _get_frame_from_filename(filename):
