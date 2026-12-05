@@ -16,6 +16,7 @@ from ayon_core.pipeline.context_tools import get_current_folder_entity
 from ayon_max.api.lib import (
     set_render_frame_range,
     get_current_renderer,
+    get_frame_range,
     get_default_render_folder,
     get_multipass_setting,
     get_vray_settings,
@@ -100,9 +101,10 @@ class RenderSettings(object):
         width = folder_attributes.get("resolutionWidth")
         height = folder_attributes.get("resolutionHeight")
         # Set Frame Range
-        frame_start = folder_attributes.get("frameStart")
-        frame_end = folder_attributes.get("frameEnd")
-        set_render_frame_range(frame_start, frame_end)
+        frame_range = get_frame_range()
+        set_render_frame_range(
+            frame_range["frameStartHandle"], frame_range["frameEndHandle"]
+        )
         # get the production render
         renderer = get_current_renderer()
         renderer_name = str(renderer).split(":")[0]
