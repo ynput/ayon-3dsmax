@@ -147,9 +147,9 @@ class PublishersModel(BaseSettingsModel):
         default_factory=BasicValidateModel,
         title="Validate No Active Viewport"
     )
-    ValidateRenderPasses: BasicValidateModel = SettingsField(
+    ValidateGenericRenderSetting: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
-        title="Validate Render Passes"
+        title="Validate Render Settings"
     )
     ExtractModelObj: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
@@ -164,7 +164,7 @@ class PublishersModel(BaseSettingsModel):
         default_factory=BasicValidateModel,
         title="Extract Geometry (USD)"
     )
-    ExtractModel: BasicValidateModel = SettingsField(
+    ExtractModelAlembic: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
         title="Extract Geometry (Alembic)"
     )
@@ -238,7 +238,7 @@ DEFAULT_PUBLISH_SETTINGS = {
         "optional": False,
         "active": True
     },
-    "ValidateRenderPasses": {
+    "ValidateGenericRenderSetting": {
         "enabled": True,
         "optional": False,
         "active": True
@@ -258,7 +258,7 @@ DEFAULT_PUBLISH_SETTINGS = {
         "optional": True,
         "active": False
     },
-    "ExtractModel": {
+    "ExtractModelAlembic": {
         "enabled": True,
         "optional": True,
         "active": True
