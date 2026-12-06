@@ -414,7 +414,9 @@ def containerise_texture(name: str, context: dict,
 def _set_project():
     project_name = get_current_project_name()
     project_settings = get_project_settings(project_name)
-    enable_project_creation = project_settings["max"].get("enabled_project_creation")
+    enable_project_creation = (
+        project_settings["max"]["mxp_workspace"]["enabled_project_creation"]
+    )
     if not enable_project_creation:
         log.debug("Project creation disabled. Skipping project creation.")
         return
