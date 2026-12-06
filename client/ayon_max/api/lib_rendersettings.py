@@ -133,6 +133,10 @@ class RenderSettings(object):
         elif is_supported_renderer(renderer_name):
             rt.rendOutputFilename = output_filename
             self.render_element_layer(output, width, height, img_fmt)
+            if renderer_name == "Redshift_Renderer":
+                rt.renderers.production.separateAovFiles = multipass_enabled
+                if img_fmt == "exr" and multipass_enabled:
+                    rt.renderers.production.OutputExrMultipart = True
 
         elif renderer_name.startswith("V_Ray_"):
             vr_settings = get_vray_settings(renderer_name, renderer)
@@ -162,12 +166,6 @@ class RenderSettings(object):
                     vr_settings.output_splitfilename = ""
 
             self.render_element_layer(output, width, height, img_fmt)
-        # TODO: supports multipass for different renderers
-        elif renderer_name == "Redshift_Renderer":
-            rt.rendOutputFilename = output_filename
-            rt.renderers.production.separateAovFiles = multipass_enabled
-            if img_fmt == "exr" and multipass_enabled:
-                rt.renderers.production.OutputExrMultipart = multipass_enabled
 
         # prevent rendering extra files when using V-Ray
         rt.rendSaveFile = not (
