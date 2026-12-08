@@ -28,6 +28,7 @@ class MxpWorkspaceSettings(BaseSettingsModel):
     enabled_project_creation: bool = SettingsField(
         False, title="Enable Project Creation")
     mxp_workspace_script: str = SettingsField(
+        "",
         title="Max mxp Workspace", widget="textarea"
     )
 
