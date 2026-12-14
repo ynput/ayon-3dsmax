@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """Validator for Loaded Plugin."""
+from __future__ import annotations
+
 import os
 import pyblish.api
 from pymxs import runtime as rt
@@ -10,6 +12,17 @@ from ayon_core.pipeline.publish import (
     PublishValidationError
 )
 from ayon_max.api.lib import get_plugins
+
+
+def get_plugin_name_to_index_map() -> dict[str, int]:
+    """Return mapping of lowercased plugin DLL name to 1-based 3ds Max index."""
+    # 'get_plugins' collects the names with a 1 based loop, but the
+    # plugin index used by 3ds Max is 1 based as well, so the 0 based
+    # enumerate index has to be shifted by one
+    return {
+        plugin_name.lower(): index + 1
+        for index, plugin_name in enumerate(get_plugins())
+    }
 
 
 class ValidateLoadedPlugin(OptionalPyblishPluginMixin,
@@ -73,13 +86,7 @@ class ValidateLoadedPlugin(OptionalPyblishPluginMixin,
             return []
 
         # get all DLL loaded plugins in Max and their plugin index
-        # 'get_plugins' collects the names with a 1 based loop, but the
-        # plugin index used by 3ds Max is 1 based as well, so the 0 based
-        # enumerate index has to be shifted by one
-        available_plugins = {
-            plugin_name.lower(): index + 1
-            for index, plugin_name in enumerate(get_plugins())
-        }
+        available_plugins = get_plugin_name_to_index_map()
         # validate the required plug-ins
         for plugin in sorted(all_required_plugins):
             plugin_index = available_plugins.get(plugin)
@@ -88,11 +95,11 @@ class ValidateLoadedPlugin(OptionalPyblishPluginMixin,
                     f"Plugin {plugin} does not exist"
                     " in 3dsMax Plugin List."
                 )
-                invalid.append((plugin, debug_msg))
+                invalid.append((plugin, None, debug_msg))
                 continue
             if not rt.pluginManager.isPluginDllLoaded(plugin_index):
                 debug_msg = f"Plugin {plugin} not loaded."
-                invalid.append((plugin, debug_msg))
+                invalid.append((plugin, plugin_index, debug_msg))
         return invalid
 
     def process(self, instance):
@@ -102,7 +109,7 @@ class ValidateLoadedPlugin(OptionalPyblishPluginMixin,
         invalid = self.get_invalid(instance)
         if invalid:
             bullet_point_invalid_statement = "\n".join(
-                "- {}".format(message) for _, message in invalid
+                "- {}".format(message) for _, _, message in invalid
             )
             report = (
                 "Required plugins are not loaded.\n\n"
@@ -119,18 +126,7 @@ class ValidateLoadedPlugin(OptionalPyblishPluginMixin,
         if not invalid:
             return
 
-        # get all DLL loaded plugins in Max and their plugin index
-        # 'get_plugins' collects the names with a 1 based loop, but the
-        # plugin index used by 3ds Max is 1 based as well, so the 0 based
-        # enumerate index has to be shifted by one
-        available_plugins = {
-            plugin_name.lower(): index + 1
-            for index, plugin_name in enumerate(get_plugins())
-        }
-
-        for invalid_plugin, _ in invalid:
-            plugin_index = available_plugins.get(invalid_plugin)
-
+        for invalid_plugin, plugin_index, _ in invalid:
             if plugin_index is None:
                 cls.log.warning(
                     f"Can't enable missing plugin: {invalid_plugin}")
