@@ -161,15 +161,6 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
             cls.log.error(msg)
             invalid.append((msg, directory))
 
-        if multi_camera and cameras:
-            for camera in cameras:
-                if camera not in directory:
-                    invalid.append((
-                        "Invalid render element output directory",
-                        "Render element output directory should contain camera name "
-                        f"{camera} when multiCamera is enabled. Found: {directory}",
-                    ))
-
         return invalid
 
     @classmethod
@@ -206,7 +197,11 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
                     "Invalid Redshift multipass setting",
                     f"Expected: {multipass_enabled}, Found: {renderer.separateAovFiles}",
                 ))
-            if image_format == "exr" and not renderer.OutputExrMultipart:
+            if (
+                image_format == "exr"
+                and multipass_enabled
+                and not renderer.OutputExrMultipart
+            ):
                 invalid.append((
                     "Invalid Redshift render setting",
                     "EXR image format should have OutputExrMultipart enabled for AOVs.",

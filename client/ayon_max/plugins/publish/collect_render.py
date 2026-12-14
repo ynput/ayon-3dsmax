@@ -179,10 +179,18 @@ class CollectRender(pyblish.api.InstancePlugin):
 
         # sync workfile version
         if self.sync_workfile_version:
-            data["version"] = context.data["version"]
-            for _instance in context:
-                if _instance.data["productBaseType"] == "workfile":
-                    _instance.data["version"] = context.data["version"]
+            version = context.data.get("version")
+            if version is None:
+                self.log.warning(
+                    "Unable to sync workfile version because no context "
+                    "version was found. Make sure the workfile is saved "
+                    "with a version number in its name."
+                )
+            else:
+                data["version"] = version
+                for _instance in context:
+                    if _instance.data["productBaseType"] == "workfile":
+                        _instance.data["version"] = version
 
         instance.data.update(data)
         # TODO: this should be unified with maya and its "multipart" flag

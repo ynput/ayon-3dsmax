@@ -25,18 +25,21 @@ def image_format_enum():
 
 class VRaySettingsModel(BaseSettingsModel):
     separate_render_channels: bool = SettingsField(
+        False,
         title="Separate Render Channels"
     )
 
 
 class RedshiftSettingsModel(BaseSettingsModel):
     separate_aov_files: bool = SettingsField(
+        False,
         title="Separate AOV Files"
     )
 
 
 class RenderSettingsModel(BaseSettingsModel):
     default_render_image_folder: str = SettingsField(
+        "",
         title="Default render image folder"
     )
     aov_separator: str = SettingsField(
@@ -45,13 +48,16 @@ class RenderSettingsModel(BaseSettingsModel):
         enum_resolver=aov_separators_enum
     )
     image_format: str = SettingsField(
+        "",
         enum_resolver=image_format_enum,
         title="Output Image Format"
     )
     vray_render_settings: VRaySettingsModel = SettingsField(
+        default_factory=VRaySettingsModel,
         title="V-Ray Render Settings"
     )
     redshift_render_settings: RedshiftSettingsModel = SettingsField(
+        default_factory=RedshiftSettingsModel,
         title="Redshift Render Settings"
     )
 
