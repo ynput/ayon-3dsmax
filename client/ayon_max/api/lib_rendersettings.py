@@ -16,6 +16,7 @@ from ayon_core.pipeline.context_tools import get_current_folder_entity
 from ayon_max.api.lib import (
     set_render_frame_range,
     get_current_renderer,
+    get_frame_range,
     get_default_render_folder,
     get_multipass_setting,
     get_vray_settings,
@@ -100,9 +101,10 @@ class RenderSettings(object):
         width = folder_attributes.get("resolutionWidth")
         height = folder_attributes.get("resolutionHeight")
         # Set Frame Range
-        frame_start = folder_attributes.get("frameStart")
-        frame_end = folder_attributes.get("frameEnd")
-        set_render_frame_range(frame_start, frame_end)
+        frame_range = get_frame_range()
+        set_render_frame_range(
+            frame_range["frameStartHandle"], frame_range["frameEndHandle"]
+        )
         # get the production render
         renderer = get_current_renderer()
         renderer_name = str(renderer).split(":")[0]
@@ -133,6 +135,10 @@ class RenderSettings(object):
         elif is_supported_renderer(renderer_name):
             rt.rendOutputFilename = output_filename
             self.render_element_layer(output, width, height, img_fmt)
+            if renderer_name == "Redshift_Renderer":
+                rt.renderers.production.separateAovFiles = multipass_enabled
+                if img_fmt == "exr" and multipass_enabled:
+                    rt.renderers.production.OutputExrMultipart = True
 
         elif renderer_name.startswith("V_Ray_"):
             vr_settings = get_vray_settings(renderer_name, renderer)
@@ -162,12 +168,6 @@ class RenderSettings(object):
                     vr_settings.output_splitfilename = ""
 
             self.render_element_layer(output, width, height, img_fmt)
-        # TODO: supports multipass for different renderers
-        elif renderer_name == "Redshift_Renderer":
-            rt.rendOutputFilename = output_filename
-            rt.renderers.production.separateAovFiles = multipass_enabled
-            if img_fmt == "exr" and multipass_enabled:
-                rt.renderers.production.OutputExrMultipart = multipass_enabled
 
         # prevent rendering extra files when using V-Ray
         rt.rendSaveFile = not (
