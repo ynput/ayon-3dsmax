@@ -1,4 +1,5 @@
 import os
+from pathlib import Path
 
 from ayon_core.pipeline import load
 from ayon_core.pipeline.load import LoadError
@@ -35,7 +36,7 @@ class RedshiftProxyLoader(load.LoaderPlugin):
             raise LoadError("Redshift not loaded/installed in Max..")
         filepath = self.filepath_from_context(context)
         rs_obj = self._get_redshift_object_type()
-        rs_obj.file = filepath
+        rs_obj.file = str(Path(filepath))
 
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
