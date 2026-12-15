@@ -197,7 +197,11 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
                     "Invalid Redshift multipass setting",
                     f"Expected: {multipass_enabled}, Found: {renderer.separateAovFiles}",
                 ))
-            if image_format == "exr" and not renderer.OutputExrMultipart:
+            if (
+                image_format == "exr"
+                and multipass_enabled
+                and not renderer.OutputExrMultipart
+            ):
                 invalid.append((
                     "Invalid Redshift render setting",
                     "EXR image format should have OutputExrMultipart enabled for AOVs.",

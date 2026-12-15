@@ -349,6 +349,7 @@ class MaxCreator(Creator, MaxCreatorBase):
     selected_nodes = []
 
     def create(self, product_name, instance_data, pre_create_data):
+        self.selected_nodes = []
         if pre_create_data.get("use_selection"):
             self.selected_nodes = rt.GetCurrentSelection()
         if rt.getNodeByName(product_name):
