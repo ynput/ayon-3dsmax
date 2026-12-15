@@ -133,9 +133,6 @@ class CollectReview(pyblish.api.InstancePlugin,
                 "vp_btn_mgr": {"EnableButtons": False}
             }
 
-        # Enable ftrack functionality
-        instance.data.setdefault("families", []).append('ftrack')
-
         burnin_members = instance.data.setdefault("burninDataMembers", {})
         burnin_members["focalLength"] = focal_length
 
