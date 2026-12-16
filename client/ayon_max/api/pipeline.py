@@ -365,6 +365,7 @@ def on_open():
     log.info("Opening workfile.")
 
 
+@lib.undo_chunk
 def containerise(name: str, nodes: list, context,
                  namespace=None, loader=None, suffix="_CON",
                  additional_data: dict=None):
@@ -390,7 +391,7 @@ def containerise(name: str, nodes: list, context,
     return container
 
 
-
+@lib.undo_chunk
 def containerise_texture(name: str, context: dict,
                          view_node, sme_view_number,
                          namespace=None, loader=None,

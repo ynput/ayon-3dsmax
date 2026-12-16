@@ -4,10 +4,10 @@ import os
 import contextlib
 import logging
 import json
-from functools import partial
+from functools import partial, wraps
 import pyblish.api
 import re
-from typing import Any, Dict, Optional, Union
+from typing import Any, Callable, Dict, Optional, Union
 
 from ayon_core.pipeline import (
     Anatomy,
@@ -1364,3 +1364,20 @@ def is_vray_exr_saverawfile(image_format: str, vr_settings: Any) -> bool:
         and hasattr(vr_settings, "output_saverawfile")
         and vr_settings.output_saverawfile
     )
+
+
+def undo_chunk(func) -> Callable:
+    """Decorator to wrap a function in an undo chunk in 3ds Max.
+
+    Args:
+        func (Callable): The function to wrap.
+
+    Returns:
+        Callable: The wrapped function.
+    """
+    @wraps(func)
+    def wrapper(*args, **kwargs):
+        with rt.undo(True, func.__name__):
+            return func(*args, **kwargs)
+
+    return wrapper
