@@ -60,6 +60,15 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
                 self.log.warning(
                     "Rewrite version is enabled but no frames to fix are "
                     "specified. Rewriting last version will be skipped.")
+            custom_frames = instance.data.get("customFrameRange")
+            if (
+                not instance.data.get("farm")
+                and instance.data.get("reuse_last_version")
+                and custom_frames
+            ):
+                self._collect_local_custom_frames_reuse(
+                    instance, custom_frames
+                )
             return
 
         self.log.info("Frames to fix: %s", frames_to_fix)
@@ -72,7 +81,10 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
         # the attribute itself is stored in the publish attributes.
         instance.data["rewrite_version"] = rewrite_version
 
-        expected_frames = set(instance.data.get("expectedFrameRange") or [])
+        expected_frames = set(
+            instance.data.get("customFrameRange", [])
+            or instance.data.get("expectedFrameRange", [])
+        )
         if not expected_frames:
             self.log.debug(
                 "No expected frame range collected, skipping frames to fix.")
@@ -90,36 +102,10 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
         # `render.local` instances, so the previous version is resolved for
         # each of them. A farm render has no spawned instances, its products
         # are created by the farm publish job (see `_get_farm_frames`).
-        render_instances = self._get_local_render_instances(instance)
-        previous_versions = self._get_previous_versions(
-            project_name,
-            folder_id,
-            [render_instance.data.get("productName")
-             for render_instance in render_instances],
+        copies, frames_to_render = self._resolve_local_render_copies(
+            instance, project_name, folder_id, anatomy,
+            reuse_frames, frames_to_render,
         )
-        copies = []
-        for render_instance in render_instances:
-            product_name = render_instance.data.get("productName")
-            published_files, reusable_frames, reason = self._get_reusable_files(
-                render_instance, previous_versions.get(product_name), anatomy)
-            if reason:
-                self.log.warning(
-                    f"Cannot reuse the frames of '{product_name}': {reason} "
-                    "The frames are rendered instead.")
-                frames_to_render |= reuse_frames
-                continue
-
-            not_reusable_frames = reuse_frames - reusable_frames
-            if not_reusable_frames:
-                self.log.warning(
-                    f"These frames cannot be reused from the previous version "
-                    f"of '{product_name}' and are rendered too: "
-                    f"{sorted(not_reusable_frames)}")
-                frames_to_render |= not_reusable_frames
-
-            copies.append(
-                (render_instance, previous_versions[product_name],
-                 published_files, reusable_frames))
 
         if instance.data.get("farm"):
             frames_to_render |= self._get_farm_frames(
@@ -150,6 +136,78 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
             render_instance.data["frames_to_render"] = frames_to_render
             render_instance.data["last_version_published_files"] = (
                 published_files)
+
+    def _collect_local_custom_frames_reuse(self, instance, custom_frames):
+        """Prepare local custom frames with Reuse from Last Version."""
+        expected_frames = set(instance.data.get("expectedFrameRange") or [])
+        if not expected_frames:
+            return
+
+        custom_frame_set = set(custom_frames)
+        reuse_frames = expected_frames - custom_frame_set
+        frames_to_render = set(custom_frame_set)
+
+        project_name = instance.data["projectEntity"]["name"]
+        folder_id = instance.data["folderEntity"]["id"]
+        anatomy = instance.context.data.get("anatomy")
+
+        copies, frames_to_render = self._resolve_local_render_copies(
+            instance, project_name, folder_id, anatomy,
+            reuse_frames, frames_to_render,
+        )
+        frames_to_render = sorted(frames_to_render)
+        instance.data["frames_to_render"] = frames_to_render
+        instance.data["hasExplicitFrames"] = True
+
+        for render_instance, _previous, published_files, reusable in copies:
+            if not reusable.difference(frames_to_render):
+                continue
+
+            render_instance.data["frames_to_render"] = frames_to_render
+            render_instance.data["last_version_published_files"] = (
+                published_files)
+
+    def _resolve_local_render_copies(
+        self,
+        instance,
+        project_name,
+        folder_id,
+        anatomy,
+        reuse_frames,
+        frames_to_render,
+    ):
+        """Resolve reusable previous-version files for local render instances."""
+        render_instances = self._get_local_render_instances(instance)
+        previous_versions = self._get_previous_versions(
+            project_name,
+            folder_id,
+            [render_instance.data.get("productName")
+             for render_instance in render_instances],
+        )
+        copies = []
+        for render_instance in render_instances:
+            product_name = render_instance.data.get("productName")
+            published_files, reusable_frames, reason = self._get_reusable_files(
+                render_instance, previous_versions.get(product_name), anatomy)
+            if reason:
+                self.log.warning(
+                    f"Cannot reuse the frames of '{product_name}': {reason} "
+                    "The frames are rendered instead.")
+                frames_to_render |= reuse_frames
+                continue
+
+            not_reusable_frames = reuse_frames - reusable_frames
+            if not_reusable_frames:
+                self.log.warning(
+                    f"These frames cannot be reused from the previous version "
+                    f"of '{product_name}' and are rendered too: "
+                    f"{sorted(not_reusable_frames)}")
+                frames_to_render |= not_reusable_frames
+
+            copies.append(
+                (render_instance, previous_versions[product_name],
+                 published_files, reusable_frames))
+        return copies, frames_to_render
 
     def _get_farm_frames(
             self, instance, project_name, folder_id, anatomy, reuse_frames):

@@ -46,9 +46,12 @@ class ExtractLocalRender(publish.Extractor):
             }
 
             # `CollectFramesFixDefMax` decides which frames have to be rendered
-            # when frames to fix are used; the remaining frames are copied from
-            # the previous published version by `ExtractLastPublished`.
-            frames_to_render = instance.data.get("frames_to_render")
+            # when frames to fix are used; otherwise render custom frames if
+            # configured, or fall back to the full expected frame range.
+            frames_to_render = (
+                instance.data.get("frames_to_render")
+                or instance.data.get("customFrameRange")
+            )
             if frames_to_render:
                 self.log.info("Rendering only: %s", frames_to_render)
             else:

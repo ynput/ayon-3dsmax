@@ -44,12 +44,21 @@ class CollectLocalRenderInstances(pyblish.api.InstancePlugin):
             instance_transfer={},
         )
 
+        custom_frames = instance.data.get("customFrames")
+        reuse_last_version = instance.data.get("reuse_last_version", False)
+        frames_to_render = (
+            custom_frames
+            if custom_frames and not reuse_last_version
+            else None
+        )
+
         aov_instances = create_instances_for_aov(
             instance=instance,
             skeleton=skeleton,
             aov_filter={"max": [r".*"]},  # allow all as reviewables
             skip_integration_repre_list=[],
             do_not_add_review=False,
+            frames_to_render=frames_to_render,
         )
 
         # Add non-picklable instance data to AOV instances after creation
