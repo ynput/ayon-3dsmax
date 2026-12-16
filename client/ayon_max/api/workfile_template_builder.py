@@ -1,5 +1,4 @@
 """3dsmax workfile template builder implementation"""
-import json
 from pathlib import Path
 
 try:
