@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api.pipeline import (
     containerise,
@@ -13,13 +13,13 @@ from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
     get_plugins,
-    undo_chunk,
 )
 
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class RedshiftProxyLoader(load.LoaderPlugin):
+class RedshiftProxyLoader(MaxLoader):
     """Load rs files with Redshift Proxy"""
 
     label = "Load Redshift Proxy"
@@ -31,7 +31,6 @@ class RedshiftProxyLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "white"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         plugin_info = get_plugins()
         if "redshift4max.dlr" not in plugin_info:
@@ -52,7 +51,6 @@ class RedshiftProxyLoader(load.LoaderPlugin):
             name, [rs_obj], context,
             namespace, loader=self.__class__.__name__)
 
-    @undo_chunk
     def update(self, container, context):
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))

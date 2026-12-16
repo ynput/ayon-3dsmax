@@ -1,5 +1,5 @@
 import os
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api.pipeline import (
     containerise,
@@ -9,12 +9,12 @@ from ayon_max.api.pipeline import (
 from ayon_max.api import lib
 from ayon_max.api.lib import (
     maintained_selection,
-    undo_chunk,
     unique_namespace
 )
+from ayon_max.api.plugin import MaxLoader
 
 
-class ModelAbcLoader(load.LoaderPlugin):
+class ModelAbcLoader(MaxLoader):
     """Loading model with the Alembic loader."""
 
     product_base_types = {"model"}
@@ -26,7 +26,6 @@ class ModelAbcLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "orange"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
 
@@ -78,7 +77,6 @@ class ModelAbcLoader(load.LoaderPlugin):
             namespace, loader=self.__class__.__name__
         )
 
-    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

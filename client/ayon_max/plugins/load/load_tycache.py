@@ -2,7 +2,6 @@ import os
 from ayon_max.api import lib, maintained_selection
 from ayon_max.api.lib import (
     unique_namespace,
-    undo_chunk,
 
 )
 from ayon_max.api.pipeline import (
@@ -11,10 +10,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class TyCacheLoader(load.LoaderPlugin):
+
+class TyCacheLoader(MaxLoader):
     """TyCache Loader."""
 
     label = "Load TyCache"
@@ -26,7 +26,6 @@ class TyCacheLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "green"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         """Load tyCache"""
         from pymxs import runtime as rt
@@ -46,7 +45,6 @@ class TyCacheLoader(load.LoaderPlugin):
             name, [obj], context,
             namespace, loader=self.__class__.__name__)
 
-    @undo_chunk
     def update(self, container, context):
         """update the container"""
         from pymxs import runtime as rt

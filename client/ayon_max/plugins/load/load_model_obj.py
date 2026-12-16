@@ -7,7 +7,6 @@ from ayon_max.api.lib import (
     maintained_selection,
     object_transform_set,
     object_transform_restore,
-    undo_chunk
 )
 from ayon_max.api.pipeline import (
     containerise,
@@ -15,10 +14,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class ObjLoader(load.LoaderPlugin):
+
+class ObjLoader(MaxLoader):
     """Obj Loader."""
 
     product_base_types = {"model"}
@@ -30,7 +30,6 @@ class ObjLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "white"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
 
@@ -59,7 +58,6 @@ class ObjLoader(load.LoaderPlugin):
             selection.parent = container
         return container
 
-    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

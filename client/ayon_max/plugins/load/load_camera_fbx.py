@@ -5,7 +5,6 @@ from ayon_max.api.lib import (
     get_namespace,
     object_transform_set,
     object_transform_restore,
-    undo_chunk,
     imprint,
 )
 from ayon_max.api.pipeline import (
@@ -14,10 +13,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class FbxLoader(load.LoaderPlugin):
+
+class FbxLoader(MaxLoader):
     """Fbx Loader."""
 
     product_base_types = {"camera"}
@@ -29,7 +29,6 @@ class FbxLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "white"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
         filepath = self.filepath_from_context(context)
@@ -58,7 +57,6 @@ class FbxLoader(load.LoaderPlugin):
             name, selections, context,
             namespace, loader=self.__class__.__name__)
 
-    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

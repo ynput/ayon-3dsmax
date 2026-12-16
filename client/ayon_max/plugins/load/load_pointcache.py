@@ -5,22 +5,22 @@ Because of limited api, alembics can be only loaded, but not easily updated.
 
 """
 import os
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api import lib, maintained_selection
 from ayon_max.api.lib import (
     unique_namespace,
     reset_frame_range,
-    undo_chunk,
 )
 from ayon_max.api.pipeline import (
     containerise,
     get_previous_loaded_object,
     remove_container_data
 )
+from ayon_max.api.plugin import MaxLoader
 
 
-class AbcLoader(load.LoaderPlugin):
+class AbcLoader(MaxLoader):
     """Alembic loader."""
 
     product_base_types = {"camera", "animation", "pointcache"}
@@ -32,7 +32,6 @@ class AbcLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "orange"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
 
@@ -89,7 +88,6 @@ class AbcLoader(load.LoaderPlugin):
             namespace, loader=self.__class__.__name__
         )
 
-    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

@@ -10,17 +10,18 @@ from ayon_max.api.lib import (
     object_transform_restore,
     get_plugins
 )
-from ayon_max.api.lib import maintained_selection, undo_chunk
+from ayon_max.api.lib import maintained_selection
 from ayon_max.api.pipeline import (
     containerise,
     get_previous_loaded_object,
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class ModelUSDLoader(load.LoaderPlugin):
+
+class ModelUSDLoader(MaxLoader):
     """Loading model with the USD loader."""
 
     product_base_types = {"model"}
@@ -32,7 +33,6 @@ class ModelUSDLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "orange"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         # asset_filepath
         plugin_info = get_plugins()
@@ -64,7 +64,6 @@ class ModelUSDLoader(load.LoaderPlugin):
             name, selections, context,
             namespace, loader=self.__class__.__name__)
 
-    @undo_chunk
     def update(self, container, context):
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))

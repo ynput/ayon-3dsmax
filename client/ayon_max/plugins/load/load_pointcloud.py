@@ -3,7 +3,6 @@ import os
 from ayon_max.api import lib, maintained_selection
 from ayon_max.api.lib import (
     unique_namespace,
-    undo_chunk,
 
 )
 from ayon_max.api.pipeline import (
@@ -12,10 +11,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class PointCloudLoader(load.LoaderPlugin):
+
+class PointCloudLoader(MaxLoader):
     """Point Cloud Loader."""
 
     product_base_types = {"*"}
@@ -28,7 +28,6 @@ class PointCloudLoader(load.LoaderPlugin):
     color = "green"
     postfix = "param"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         """load point cloud by tyCache"""
         from pymxs import runtime as rt
@@ -48,7 +47,6 @@ class PointCloudLoader(load.LoaderPlugin):
             name, [obj], context,
             namespace, loader=self.__class__.__name__)
 
-    @undo_chunk
     def update(self, container, context):
         """update the container"""
         from pymxs import runtime as rt

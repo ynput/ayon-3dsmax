@@ -1,5 +1,5 @@
 import os
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api.pipeline import (
     containerise,
@@ -14,13 +14,13 @@ from ayon_max.api.lib import (
     object_transform_set,
     object_transform_restore,
     get_plugins,
-    undo_chunk
 )
 from ayon_max.api import lib
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class OxAbcLoader(load.LoaderPlugin):
+class OxAbcLoader(MaxLoader):
     """Ornatrix Alembic loader."""
 
     product_base_types = {"camera", "animation", "pointcache"}
@@ -33,7 +33,6 @@ class OxAbcLoader(load.LoaderPlugin):
     color = "orange"
     postfix = "param"
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         plugin_list = get_plugins()
         if "ephere.plugins.autodesk.max.ornatrix.dlo" not in plugin_list:
@@ -69,7 +68,6 @@ class OxAbcLoader(load.LoaderPlugin):
             namespace, loader=self.__class__.__name__
         )
 
-    @undo_chunk
     def update(self, container, context):
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))

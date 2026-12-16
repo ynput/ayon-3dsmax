@@ -1,6 +1,6 @@
 import os
 import contextlib
-from ayon_core.pipeline import load, get_current_host_name
+from ayon_core.pipeline import get_current_host_name
 from ayon_core.pipeline.load import LoadError
 
 from ayon_core.lib.attribute_definitions import EnumDef
@@ -21,12 +21,12 @@ from ayon_max.api.lib import (
     get_view_node_from_sme_view,
     ensure_sme_editor_active,
     maintained_sme_view_nodes_selection,
-    undo_chunk,
 )
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class ImageLoader(load.LoaderPlugin):
+class ImageLoader(MaxLoader):
     """Loading image files to Slate Material Editor."""
 
     product_base_types = {"render", "image", "plate", "texture"}
@@ -84,7 +84,6 @@ class ImageLoader(load.LoaderPlugin):
         return texture_node
 
 
-    @undo_chunk
     def load(self, context, name=None, namespace=None, options=None):
         file_path = os.path.normpath(self.filepath_from_context(context))
         folder_name = context["folder"]["name"]
@@ -111,7 +110,6 @@ class ImageLoader(load.LoaderPlugin):
             loader=self.__class__.__name__
         )
 
-    @undo_chunk
     def update(self, container, context):
         file_path = os.path.normpath(self.filepath_from_context(context))
         repre_entity = context["representation"]
