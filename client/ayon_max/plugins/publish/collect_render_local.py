@@ -44,13 +44,7 @@ class CollectLocalRenderInstances(pyblish.api.InstancePlugin):
             instance_transfer={},
         )
 
-        custom_frames = instance.data.get("customFrames")
-        reuse_last_version = instance.data.get("reuse_last_version", False)
-        frames_to_render = (
-            custom_frames
-            if custom_frames and not reuse_last_version
-            else None
-        )
+        frames_to_render = instance.data.get("customFrames", [])
 
         aov_instances = create_instances_for_aov(
             instance=instance,
