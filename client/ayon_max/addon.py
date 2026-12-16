@@ -1,13 +1,13 @@
 # -*- coding: utf-8 -*-
 import os
-from ayon_core.addon import AYONAddon, IHostAddon
+from ayon_core.addon import AYONAddon, IHostAddon, IPluginPaths
 
 from .version import __version__
 
 MAX_HOST_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-class MaxAddon(AYONAddon, IHostAddon):
+class MaxAddon(AYONAddon, IHostAddon, IPluginPaths):
     name = "max"
     version = __version__
     host_name = "max"
@@ -51,4 +51,11 @@ class MaxAddon(AYONAddon, IHostAddon):
             return []
         return [
             os.path.join(MAX_HOST_DIR, "hooks")
+        ]
+
+    def get_loader_action_plugin_paths(self, host_name):
+        if host_name != self.host_name:
+            return []
+        return [
+            os.path.join(MAX_HOST_DIR, "plugins", "load_actions")
         ]

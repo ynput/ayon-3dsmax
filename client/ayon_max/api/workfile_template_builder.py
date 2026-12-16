@@ -83,6 +83,7 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
     Inherited classes must still implement `populate_placeholder`
 
     """
+    skip_discovery = True
 
     use_selection_as_parent = True
     item_class = PlaceholderItem
@@ -96,15 +97,13 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
         )
         if nodes_by_identifier is None:
             # Cache placeholder data to shared data
-            nodes = [
-                node for node in rt.Objects
-                if rt.doesUserPropExist(node, "plugin_identifier")
-            ]
-
             nodes_by_identifier = {}
-            for node in nodes:
+            for node in rt.Objects:
                 identifier = rt.getUserProp(node, "plugin_identifier")
-                nodes_by_identifier.setdefault(identifier, []).append(node.name)
+                if identifier is not None:
+                    nodes_by_identifier.setdefault(
+                        identifier, []
+                    ).append(node.name)
 
             # Set the cache
             self.builder.set_shared_populate_data(
@@ -147,7 +146,7 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
 
         # Delete attributes to ensure we imprint new data with correct type
         target_node = rt.getNodeByName(node_name)
-        for key in changed_values.keys():
+        for key, value in changed_values.items():
             placeholder_item.data[key] = value
             if rt.getUserProp(target_node, key) is not None:
                 rt.deleteUserProp(target_node, key)

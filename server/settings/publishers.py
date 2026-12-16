@@ -5,17 +5,24 @@ from ayon_server.settings import BaseSettingsModel, SettingsField
 from ayon_server.exceptions import BadRequestException
 
 
+class CollectFramesFixModel(BaseSettingsModel):
+    enabled: bool = SettingsField(False, title="Enabled")
+    rewrite_version: bool = SettingsField(False, title="Rewrite Version")
+
+
 class CollectRenderModel(BaseSettingsModel):
     sync_workfile_version: bool = SettingsField(
+        False,
         title="Sync render version with workfile"
     )
     sync_current_workfile_name: bool = SettingsField(
+        False,
         title="Sync current workfile name to instance data"
     )
 
 
 class ValidateAttributesModel(BaseSettingsModel):
-    enabled: bool = SettingsField(title="ValidateAttributes")
+    enabled: bool = SettingsField(False, title="ValidateAttributes")
     attributes: str = SettingsField(
         "{}", title="Attributes", widget="textarea")
 
@@ -37,9 +44,9 @@ class ValidateAttributesModel(BaseSettingsModel):
 
 
 class ValidateCameraAttributesModel(BaseSettingsModel):
-    enabled: bool = SettingsField(title="Enabled")
-    optional: bool = SettingsField(title="Optional")
-    active: bool = SettingsField(title="Active")
+    enabled: bool = SettingsField(False, title="Enabled")
+    optional: bool = SettingsField(False, title="Optional")
+    active: bool = SettingsField(False, title="Active")
     fov: float = SettingsField(0.0, title="Focal Length")
     nearrange: float = SettingsField(0.0, title="Near Range")
     farrange: float = SettingsField(0.0, title="Far Range")
@@ -59,9 +66,9 @@ class FamilyMappingItemModel(BaseSettingsModel):
 
 
 class ValidateModelNameModel(BaseSettingsModel):
-    enabled: bool = SettingsField(title="Enabled")
-    optional: bool = SettingsField(title="Optional")
-    active: bool = SettingsField(title="Active")
+    enabled: bool = SettingsField(False, title="Enabled")
+    optional: bool = SettingsField(False, title="Optional")
+    active: bool = SettingsField(False, title="Active")
     regex: str = SettingsField(
         "(.*)_(?P<subset>.*)_(GEO)",
         title="Validation regex",
@@ -73,8 +80,8 @@ class ValidateModelNameModel(BaseSettingsModel):
 
 
 class ValidateLoadedPluginModel(BaseSettingsModel):
-    enabled: bool = SettingsField(title="Enabled")
-    optional: bool = SettingsField(title="Optional")
+    enabled: bool = SettingsField(False, title="Enabled")
+    optional: bool = SettingsField(False, title="Optional")
     family_plugins_mapping: list[FamilyMappingItemModel] = SettingsField(
         default_factory=list,
         title="Family Plugins Mapping"
@@ -82,16 +89,20 @@ class ValidateLoadedPluginModel(BaseSettingsModel):
 
 
 class BasicValidateModel(BaseSettingsModel):
-    enabled: bool = SettingsField(title="Enabled")
-    optional: bool = SettingsField(title="Optional")
-    active: bool = SettingsField(title="Active")
+    enabled: bool = SettingsField(False, title="Enabled")
+    optional: bool = SettingsField(False, title="Optional")
+    active: bool = SettingsField(False, title="Active")
 
 
 class PublishersModel(BaseSettingsModel):
+    CollectFramesFixDefMax: CollectFramesFixModel = SettingsField(
+        default_factory=CollectFramesFixModel,
+        title="Collect Frames Fix",
+        section="Collectors"
+    )
     CollectRender: CollectRenderModel = SettingsField(
         default_factory=CollectRenderModel,
-        title="Collect Render",
-        section="Collectors"
+        title="Collect Render"
     )
     ValidateInstanceInContext: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
@@ -138,9 +149,9 @@ class PublishersModel(BaseSettingsModel):
         default_factory=BasicValidateModel,
         title="Validate No Active Viewport"
     )
-    ValidateRenderPasses: BasicValidateModel = SettingsField(
+    ValidateGenericRenderSetting: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
-        title="Validate Render Passes"
+        title="Validate Render Settings"
     )
     ExtractModelObj: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
@@ -155,7 +166,7 @@ class PublishersModel(BaseSettingsModel):
         default_factory=BasicValidateModel,
         title="Extract Geometry (USD)"
     )
-    ExtractModel: BasicValidateModel = SettingsField(
+    ExtractModelAlembic: BasicValidateModel = SettingsField(
         default_factory=BasicValidateModel,
         title="Extract Geometry (Alembic)"
     )
@@ -166,6 +177,10 @@ class PublishersModel(BaseSettingsModel):
 
 
 DEFAULT_PUBLISH_SETTINGS = {
+    "CollectFramesFixDefMax": {
+        "enabled": False,
+        "rewrite_version": False,
+    },
     "CollectRender": {
         "sync_workfile_version": False,
         "sync_current_workfile_name": True
@@ -225,7 +240,7 @@ DEFAULT_PUBLISH_SETTINGS = {
         "optional": False,
         "active": True
     },
-    "ValidateRenderPasses": {
+    "ValidateGenericRenderSetting": {
         "enabled": True,
         "optional": False,
         "active": True
@@ -245,7 +260,7 @@ DEFAULT_PUBLISH_SETTINGS = {
         "optional": True,
         "active": False
     },
-    "ExtractModel": {
+    "ExtractModelAlembic": {
         "enabled": True,
         "optional": True,
         "active": True
