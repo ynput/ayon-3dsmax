@@ -6,6 +6,7 @@ from ayon_max.api.lib import (
     object_transform_set,
     object_transform_restore,
     undo_chunk,
+    imprint,
 )
 from ayon_max.api.pipeline import (
     containerise,
@@ -90,7 +91,7 @@ class FbxLoader(load.LoaderPlugin):
             object_transform_restore(fbx_object, transform_data)
 
         update_custom_attribute_data(node, fbx_objects)
-        lib.imprint(container["instance_node"], {
+        imprint(container["instance_node"], {
             "representation": repre_entity["id"],
             "project_name": context["project"]["name"]
         })
