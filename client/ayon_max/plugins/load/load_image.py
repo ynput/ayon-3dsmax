@@ -21,6 +21,7 @@ from ayon_max.api.lib import (
     get_view_node_from_sme_view,
     ensure_sme_editor_active,
     maintained_sme_view_nodes_selection,
+    undo_chunk,
 )
 from pymxs import runtime as rt
 
@@ -82,6 +83,8 @@ class ImageLoader(load.LoaderPlugin):
 
         return texture_node
 
+
+    @undo_chunk
     def load(self, context, name=None, namespace=None, options=None):
         file_path = os.path.normpath(self.filepath_from_context(context))
         folder_name = context["folder"]["name"]
@@ -108,6 +111,7 @@ class ImageLoader(load.LoaderPlugin):
             loader=self.__class__.__name__
         )
 
+    @undo_chunk
     def update(self, container, context):
         file_path = os.path.normpath(self.filepath_from_context(context))
         repre_entity = context["representation"]

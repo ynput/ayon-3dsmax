@@ -19,6 +19,7 @@ class RenderPresetLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "white"
 
+    @lib.undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         # adding os.path.normpath to fix
         # special FileName typeError in 3dsMax
@@ -34,6 +35,7 @@ class RenderPresetLoader(load.LoaderPlugin):
             name, [], context,
             namespace, loader=self.__class__.__name__)
 
+    @lib.undo_chunk
     def update(self, container, context):
         # adding os.path.normpath to fix
         # special FileName typeError in 3dsMax

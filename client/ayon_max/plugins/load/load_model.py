@@ -8,7 +8,9 @@ from ayon_max.api.pipeline import (
 )
 from ayon_max.api import lib
 from ayon_max.api.lib import (
-    maintained_selection, unique_namespace
+    maintained_selection,
+    undo_chunk,
+    unique_namespace
 )
 
 
@@ -24,6 +26,7 @@ class ModelAbcLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "orange"
 
+    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
 
@@ -75,6 +78,7 @@ class ModelAbcLoader(load.LoaderPlugin):
             namespace, loader=self.__class__.__name__
         )
 
+    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

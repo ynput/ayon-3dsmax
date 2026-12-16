@@ -1,11 +1,11 @@
 import os
 
-from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
     get_namespace,
     object_transform_set,
-    object_transform_restore
+    object_transform_restore,
+    undo_chunk,
 )
 from ayon_max.api.pipeline import (
     containerise,
@@ -28,6 +28,7 @@ class FbxLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "white"
 
+    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
         filepath = self.filepath_from_context(context)
@@ -56,6 +57,7 @@ class FbxLoader(load.LoaderPlugin):
             name, selections, context,
             namespace, loader=self.__class__.__name__)
 
+    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

@@ -3,6 +3,7 @@ from qtpy import QtWidgets, QtCore
 from ayon_core.lib.attribute_definitions import EnumDef
 from ayon_max.api import lib
 from ayon_max.api.lib import (
+    undo_chunk,
     unique_namespace,
     get_namespace,
     object_transform_set,
@@ -102,6 +103,7 @@ class MaxSceneLoader(load.LoaderPlugin):
                     label="Material Duplicate Options")
         ]
 
+    @undo_chunk
     def load(self, context, name=None, namespace=None, options=None):
         from pymxs import runtime as rt
         mat_dup_options = options.get("mtldup", self.mtl_dup_default)
@@ -128,6 +130,7 @@ class MaxSceneLoader(load.LoaderPlugin):
             name, max_container, context,
             namespace, loader=self.__class__.__name__)
 
+    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 

@@ -37,6 +37,7 @@ from ayon_core.style import load_stylesheet
 
 try:
     from pymxs import runtime as rt
+    import pymxs
 
 except ImportError:
     rt = None
@@ -1377,7 +1378,7 @@ def undo_chunk(func) -> Callable:
     """
     @wraps(func)
     def wrapper(*args, **kwargs):
-        with rt.undo(True, func.__name__):
+        with pymxs.undo(True, func.__name__):
             return func(*args, **kwargs)
 
     return wrapper

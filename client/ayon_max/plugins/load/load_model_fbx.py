@@ -12,7 +12,7 @@ from ayon_max.api.lib import (
     object_transform_set,
     object_transform_restore
 )
-from ayon_max.api.lib import maintained_selection
+from ayon_max.api.lib import maintained_selection, undo_chunk
 
 
 class FbxModelLoader(load.LoaderPlugin):
@@ -27,6 +27,7 @@ class FbxModelLoader(load.LoaderPlugin):
     icon = "code-fork"
     color = "white"
 
+    @undo_chunk
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
         filepath = self.filepath_from_context(context)
@@ -53,6 +54,7 @@ class FbxModelLoader(load.LoaderPlugin):
             name, selections, context,
             namespace, loader=self.__class__.__name__)
 
+    @undo_chunk
     def update(self, container, context):
         from pymxs import runtime as rt
 
