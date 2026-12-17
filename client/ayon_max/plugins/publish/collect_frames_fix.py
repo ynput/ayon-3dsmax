@@ -102,9 +102,11 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
         # `render.local` instances, so the previous version is resolved for
         # each of them. A farm render has no spawned instances, its products
         # are created by the farm publish job (see `_get_farm_frames`).
-        copies, frames_to_render = self._resolve_local_render_copies(
-            instance, project_name, folder_id, anatomy,
-            reuse_frames, frames_to_render,
+        copies, render_instances, frames_to_render = (
+            self._resolve_local_render_copies(
+                instance, project_name, folder_id, anatomy,
+                reuse_frames, frames_to_render,
+            )
         )
 
         if instance.data.get("farm"):
@@ -118,6 +120,8 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
         # Both local render paths, `ExtractLocalRender` and the multi camera
         # batch script, render exactly these frames.
         instance.data["frames_to_render"] = frames_to_render
+        for render_instance in render_instances:
+            render_instance.data["frames_to_render"] = frames_to_render
 
         if rewrite_version:
             self._rewrite_farm_version(instance, project_name, folder_id)
@@ -133,7 +137,6 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
                 continue
 
             render_instance.data["frames_to_fix"] = frames_to_fix
-            render_instance.data["frames_to_render"] = frames_to_render
             render_instance.data["last_version_published_files"] = (
                 published_files)
 
@@ -151,19 +154,22 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
         folder_id = instance.data["folderEntity"]["id"]
         anatomy = instance.context.data.get("anatomy")
 
-        copies, frames_to_render = self._resolve_local_render_copies(
-            instance, project_name, folder_id, anatomy,
-            reuse_frames, frames_to_render,
+        copies, render_instances, frames_to_render = (
+            self._resolve_local_render_copies(
+                instance, project_name, folder_id, anatomy,
+                reuse_frames, frames_to_render,
+            )
         )
         frames_to_render = sorted(frames_to_render)
         instance.data["frames_to_render"] = frames_to_render
         instance.data["hasExplicitFrames"] = True
+        for render_instance in render_instances:
+            render_instance.data["frames_to_render"] = frames_to_render
 
         for render_instance, _previous, published_files, reusable in copies:
             if not reusable.difference(frames_to_render):
                 continue
 
-            render_instance.data["frames_to_render"] = frames_to_render
             render_instance.data["last_version_published_files"] = (
                 published_files)
 
@@ -207,7 +213,7 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
             copies.append(
                 (render_instance, previous_versions[product_name],
                  published_files, reusable_frames))
-        return copies, frames_to_render
+        return copies, render_instances, frames_to_render
 
     def _get_farm_frames(
             self, instance, project_name, folder_id, anatomy, reuse_frames):

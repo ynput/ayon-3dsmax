@@ -44,7 +44,13 @@ class CollectLocalRenderInstances(pyblish.api.InstancePlugin):
             instance_transfer={},
         )
 
-        frames_to_render = instance.data.get("customFrames", [])
+        custom_frames = instance.data.get("customFrames")
+        reuse_last_version = instance.data.get("reuse_last_version", False)
+        frames_to_render = (
+            custom_frames
+            if custom_frames and not reuse_last_version
+            else None
+        )
 
         aov_instances = create_instances_for_aov(
             instance=instance,
@@ -68,6 +74,7 @@ class CollectLocalRenderInstances(pyblish.api.InstancePlugin):
         render_target = instance.data.get("creator_attributes", {}).get(
             "render_target", "local"
         )
+        custom_frame_range = instance.data.get("customFrameRange")
 
         # Add the instances directly to the current publish context
         for aov_instance_data in aov_instances:
@@ -81,6 +88,12 @@ class CollectLocalRenderInstances(pyblish.api.InstancePlugin):
             )
             aov_instance.data.update(aov_instance_data)
             aov_instance.data["families"] = [f"render.{render_target}"]
+
+            # Pass customFrameRange as frames_to_render so ExtractLastPublished
+            # fills the remaining expected frames from the previous version even
+            # when CollectFramesFixDefMax is disabled.
+            if render_target == "local" and reuse_last_version and custom_frame_range:
+                aov_instance.data["frames_to_render"] = list(custom_frame_range)
 
             # The hasExplicitFrames flag would ensure the preset frame ranges are
             # preserved and not renumbered to consecutive frame ranges on publish.
