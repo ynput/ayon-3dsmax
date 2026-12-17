@@ -1,6 +1,13 @@
 import os
 from qtpy import QtWidgets, QtCore
 from ayon_core.lib.attribute_definitions import EnumDef
+from ayon_core.ui.components import (
+    AYButton,
+    AYHBoxLayout,
+    AYLabel,
+    AYVBoxLayout,
+)
+from ayon_core.ui.style_types import get_ayon_style
 from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
@@ -24,41 +31,46 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
     """
     def __init__(self, material_options):
         super(MaterialDupOptionsWindow, self).__init__()
-        self.setWindowFlags(self.windowFlags() | QtCore.Qt.FramelessWindowHint)
+        self.setWindowTitle("Material Duplicate Options")
+        self.setStyle(get_ayon_style())
 
         self.material_option = None
         self.material_options = material_options
 
         self.widgets = {
-            "label": QtWidgets.QLabel(
-                "Select material duplicate options before loading the max scene."),
+            "label": AYLabel(
+                "Select material duplicate options before loading the "
+                "max scene."),
             "material_options_list": QtWidgets.QListWidget(),
-            "warning": QtWidgets.QLabel("No material options selected!"),
-            "buttons": QtWidgets.QWidget(),
-            "okButton": QtWidgets.QPushButton("Ok"),
-            "cancelButton": QtWidgets.QPushButton("Cancel")
+            "warning": AYLabel("No material options selected!"),
+            "ok_button": AYButton("Ok"),
+            "cancel_button": AYButton("Cancel"),
         }
+        self.widgets["warning"].setVisible(False)
         for key, value in material_options.items():
             item = QtWidgets.QListWidgetItem(value)
             self.widgets["material_options_list"].addItem(item)
             item.setData(QtCore.Qt.UserRole, key)
         # Build buttons.
-        layout = QtWidgets.QHBoxLayout(self.widgets["buttons"])
-        layout.addWidget(self.widgets["okButton"])
-        layout.addWidget(self.widgets["cancelButton"])
+        buttons_layout = AYHBoxLayout()
+        buttons_layout.addStretch(1)
+        buttons_layout.addWidget(self.widgets["ok_button"])
+        buttons_layout.addWidget(self.widgets["cancel_button"])
         # Build layout.
-        layout = QtWidgets.QVBoxLayout(self)
+        layout = AYVBoxLayout(self)
         layout.addWidget(self.widgets["label"])
         layout.addWidget(self.widgets["material_options_list"])
-        layout.addWidget(self.widgets["buttons"])
+        layout.addWidget(self.widgets["warning"])
+        layout.addLayout(buttons_layout)
 
-        self.widgets["okButton"].pressed.connect(self.on_ok_pressed)
-        self.widgets["cancelButton"].pressed.connect(self.on_cancel_pressed)
+        self.widgets["ok_button"].clicked.connect(self.on_ok_pressed)
+        self.widgets["cancel_button"].clicked.connect(self.on_cancel_pressed)
         self.widgets["material_options_list"].itemPressed.connect(
             self.on_material_options_pressed)
 
     def on_material_options_pressed(self, item):
         self.material_option = item.data(QtCore.Qt.UserRole)
+        self.widgets["warning"].setVisible(False)
 
     def on_ok_pressed(self):
         if self.material_option is None:
