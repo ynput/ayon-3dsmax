@@ -29,6 +29,11 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
     duplicate options for importing Max objects when updating
     or switching assets.
     """
+    def closeEvent(self, event):
+        if self.material_option is None:
+            self.material_option = "promptMtlDups"
+        super(MaterialDupOptionsWindow, self).closeEvent(event)
+
     def __init__(self, material_options):
         super(MaterialDupOptionsWindow, self).__init__()
         self.setWindowTitle("Material Duplicate Options")
