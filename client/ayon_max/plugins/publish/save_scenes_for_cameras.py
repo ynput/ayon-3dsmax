@@ -48,7 +48,10 @@ class SaveScenesForCamera(pyblish.api.InstancePlugin):
         # previous published version by `ExtractLastPublished`. The frames are
         # embedded into the batch script below because it is executed in a
         # separate 3dsmaxbatch process.
-        frames_to_render = instance.data.get("frames_to_render")
+        frames_to_render = (
+            instance.data.get("frames_to_render")
+            or instance.data.get("customFrameRange")
+        )
         if frames_to_render:
             self.log.info(
                 "Multi camera render, rendering only: %s", frames_to_render

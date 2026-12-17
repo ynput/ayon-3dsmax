@@ -8,7 +8,7 @@ from typing import Dict, Any
 
 import pymxs
 from pymxs import runtime as rt
-from ayon_core.pipeline.publish import KnownPublishError
+from ayon_core.pipeline.publish import PublishError
 from ayon_max.api import colorspace
 from ayon_max.api.lib import (
     get_max_version,
@@ -73,7 +73,10 @@ class CollectRender(pyblish.api.InstancePlugin):
         renderer_name = str(renderer).split(":")[0]
         renderproducts = RenderProducts(context.data["project_settings"])
         img_format = renderproducts.image_format()
-        expected_frames = instance.data.get("expectedFrameRange")
+        expected_frames = instance.data.get("expectedFrameRange", [])
+        custom_frames = instance.data.get("customFrameRange", [])
+        if custom_frames:
+            expected_frames = sorted(set(expected_frames) | set(custom_frames))
         files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products(expected_frames)
 
 
@@ -87,7 +90,7 @@ class CollectRender(pyblish.api.InstancePlugin):
         if instance.data.get("multiCamera"):
             cameras = instance.data.get("members")
             if not cameras:
-                raise KnownPublishError("There should be at least"
+                raise PublishError("There should be at least"
                                         " one renderable camera in container")
 
             sel_cam = [camera.name for camera in get_cameras_from_node(cameras)]
@@ -156,6 +159,10 @@ class CollectRender(pyblish.api.InstancePlugin):
 
         instance.data["renderProducts"] = colorspace_product
 
+        families = list(instance.data.get("families") or [])
+        if product_base_type not in families:
+            families.append(product_base_type)
+
         data = {
             "folderPath": instance.data["folderPath"],
             "productName": str(instance.name),
@@ -165,7 +172,7 @@ class CollectRender(pyblish.api.InstancePlugin):
             "productBaseType": product_base_type,
             "productType": product_type,
             "family": product_base_type,
-            "families": [product_base_type],
+            "families": families,
             "renderer": renderer_name,
             "source": filepath,
             "plugin": "3dsmax",

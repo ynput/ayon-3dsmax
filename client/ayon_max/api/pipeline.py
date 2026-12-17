@@ -30,6 +30,21 @@ from ayon_core.pipeline import (
     AYON_CONTAINER_ID,
     get_current_project_name
 )
+# TODO: Import directly once 'package.py' requires an ayon-core version
+#   with task in-use notification (ynput/ayon-core#2160). Until then the
+#   addon also works with older ayon-core versions.
+try:
+    from ayon_core.host import ITaskInUseHost
+    from ayon_core.pipeline.workfile.task_usage import (
+        install_task_usage_tracker,
+    )
+    HAS_TASK_IN_USE = True
+except ImportError:
+    class ITaskInUseHost:
+        """Interface is not available in older ayon-core versions."""
+
+    HAS_TASK_IN_USE = False
+
 from ayon_max.api.menu import AYONMenu
 from ayon_core.settings import get_project_settings
 from ayon_max.api import lib
@@ -54,7 +69,9 @@ INVENTORY_PATH = os.path.join(PLUGINS_DIR, "inventory")
 WORKFILE_BUILD_PATH = os.path.join(PLUGINS_DIR, "workfile_build")
 
 
-class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
+class MaxHost(
+    HostBase, IWorkfileHost, ILoadHost, IPublishHost, ITaskInUseHost
+):
 
     name = "max"
     menu = None
@@ -105,6 +122,8 @@ class MaxHost(HostBase, IWorkfileHost, ILoadHost, IPublishHost):
         self._register_ayon_callbacks()
         self._has_been_setup = True
         self._register_callbacks()
+        if HAS_TASK_IN_USE and not lib.is_headless():
+            install_task_usage_tracker(self)
 
     def uninstall(self):
         self._deregister_ayon_callbacks()
