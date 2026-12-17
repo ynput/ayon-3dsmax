@@ -81,11 +81,16 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
         if self.material_option is None:
             self.widgets["warning"].setVisible(True)
             return
-        self.close()
+        self.accept()
 
     def on_cancel_pressed(self):
+        self.reject()
+
+    def reject(self):
+        # Cancel, closing the window and Esc fall back to the default
+        # duplicate option.
         self.material_option = "promptMtlDups"
-        self.close()
+        super(MaterialDupOptionsWindow, self).reject()
 
 class MaxSceneLoader(load.LoaderPlugin):
     """Max Scene Loader."""
@@ -166,8 +171,8 @@ class MaxSceneLoader(load.LoaderPlugin):
         material_option = self.mtl_dup_default
         if not is_headless():
             window = MaterialDupOptionsWindow(self.mtl_dup_enum_dict)
-            window.exec_()
-            material_option = window.material_option
+            if window.exec_() == QtWidgets.QDialog.Accepted:
+                material_option = window.material_option
         rt.MergeMaxFile(path, rt.Name(material_option), quiet=True)
 
         current_max_objects = rt.getLastMergedNodes()
