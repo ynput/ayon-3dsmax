@@ -32,10 +32,10 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
     def closeEvent(self, event):
         if self.material_option is None:
             self.material_option = "promptMtlDups"
-        super(MaterialDupOptionsWindow, self).closeEvent(event)
+        super().closeEvent(event)
 
     def __init__(self, material_options):
-        super(MaterialDupOptionsWindow, self).__init__()
+        super().__init__()
         self.setWindowTitle("Material Duplicate Options")
         self.setStyle(get_ayon_style())
 
@@ -90,7 +90,7 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
         # Cancel, closing the window and Esc fall back to the default
         # duplicate option.
         self.material_option = "promptMtlDups"
-        super(MaterialDupOptionsWindow, self).reject()
+        super().reject()
 
 class MaxSceneLoader(load.LoaderPlugin):
     """Max Scene Loader."""
