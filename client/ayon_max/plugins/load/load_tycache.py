@@ -10,10 +10,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class TyCacheLoader(load.LoaderPlugin):
+
+class TyCacheLoader(MaxLoader):
     """TyCache Loader."""
 
     label = "Load TyCache"

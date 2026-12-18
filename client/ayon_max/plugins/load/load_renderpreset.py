@@ -1,13 +1,14 @@
 import os
-from ayon_core.pipeline import load
+
 from ayon_max.api.pipeline import containerise, remove_container_data
 
 from ayon_max.api import lib
 
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class RenderPresetLoader(load.LoaderPlugin):
+class RenderPresetLoader(MaxLoader):
     """Load rps files with Render Preset"""
 
     label = "Load Render Preset"

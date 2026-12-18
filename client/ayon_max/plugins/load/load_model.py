@@ -1,5 +1,5 @@
 import os
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api.pipeline import (
     containerise,
@@ -8,11 +8,13 @@ from ayon_max.api.pipeline import (
 )
 from ayon_max.api import lib
 from ayon_max.api.lib import (
-    maintained_selection, unique_namespace
+    maintained_selection,
+    unique_namespace
 )
+from ayon_max.api.plugin import MaxLoader
 
 
-class ModelAbcLoader(load.LoaderPlugin):
+class ModelAbcLoader(MaxLoader):
     """Loading model with the Alembic loader."""
 
     product_base_types = {"model"}

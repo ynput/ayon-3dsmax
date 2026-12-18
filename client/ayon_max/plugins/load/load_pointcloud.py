@@ -11,10 +11,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class PointCloudLoader(load.LoaderPlugin):
+
+class PointCloudLoader(MaxLoader):
     """Point Cloud Loader."""
 
     product_base_types = {"*"}
