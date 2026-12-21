@@ -57,7 +57,10 @@ class ValidateFrameRangeFramesToFix(pyblish.api.InstancePlugin):
                 ),
             )
 
-        expected_frames = set(instance.data.get("expectedFrameRange") or [])
+        expected_frames = set(
+            instance.data.get("customFrameRange", [])
+            or instance.data.get("expectedFrameRange", [])
+        )
         if not expected_frames:
             self.log.debug("No expected frame range collected, skipping.")
             return
