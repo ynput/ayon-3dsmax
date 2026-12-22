@@ -1,5 +1,5 @@
 import os
-from ayon_core.pipeline import load
+
 from ayon_max.api.pipeline import (
     containerise, get_previous_loaded_object,
     update_custom_attribute_data,
@@ -13,9 +13,10 @@ from ayon_max.api.lib import (
     object_transform_restore
 )
 from ayon_max.api.lib import maintained_selection
+from ayon_max.api.plugin import MaxLoader
 
 
-class FbxModelLoader(load.LoaderPlugin):
+class FbxModelLoader(MaxLoader):
     """Fbx Model Loader."""
 
     product_base_types = {"model"}

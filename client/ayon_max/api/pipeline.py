@@ -474,7 +474,6 @@ def containerise(name: str, nodes: list, context,
     return container
 
 
-
 def containerise_texture(name: str, context: dict,
                          view_node, sme_view_number,
                          namespace=None, loader=None,

@@ -1,5 +1,5 @@
 import os
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api.pipeline import (
     containerise,
@@ -13,13 +13,14 @@ from ayon_max.api.lib import (
     get_namespace,
     object_transform_set,
     object_transform_restore,
-    get_plugins
+    get_plugins,
 )
 from ayon_max.api import lib
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class OxAbcLoader(load.LoaderPlugin):
+class OxAbcLoader(MaxLoader):
     """Ornatrix Alembic loader."""
 
     product_base_types = {"camera", "animation", "pointcache"}

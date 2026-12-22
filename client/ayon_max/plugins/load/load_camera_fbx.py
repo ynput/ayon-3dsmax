@@ -1,11 +1,11 @@
 import os
 
-from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
     get_namespace,
     object_transform_set,
-    object_transform_restore
+    object_transform_restore,
+    imprint,
 )
 from ayon_max.api.pipeline import (
     containerise,
@@ -13,10 +13,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class FbxLoader(load.LoaderPlugin):
+
+class FbxLoader(MaxLoader):
     """Fbx Loader."""
 
     product_base_types = {"camera"}
@@ -88,7 +89,7 @@ class FbxLoader(load.LoaderPlugin):
             object_transform_restore(fbx_object, transform_data)
 
         update_custom_attribute_data(node, fbx_objects)
-        lib.imprint(container["instance_node"], {
+        imprint(container["instance_node"], {
             "representation": repre_entity["id"],
             "project_name": context["project"]["name"]
         })

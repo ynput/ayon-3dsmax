@@ -6,7 +6,7 @@ from ayon_max.api.lib import (
     get_namespace,
     maintained_selection,
     object_transform_set,
-    object_transform_restore
+    object_transform_restore,
 )
 from ayon_max.api.pipeline import (
     containerise,
@@ -14,10 +14,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class ObjLoader(load.LoaderPlugin):
+
+class ObjLoader(MaxLoader):
     """Obj Loader."""
 
     product_base_types = {"model"}

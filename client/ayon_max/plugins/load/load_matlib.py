@@ -1,12 +1,13 @@
-from ayon_core.pipeline import load
+
 from ayon_max.api.pipeline import containerise, remove_container_data
 
 from ayon_max.api.lib import unique_namespace
 
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class LoadMatlib(load.LoaderPlugin):
+class LoadMatlib(MaxLoader):
     """Load material library files with Material Library"""
 
     label = "Load Material Library"
