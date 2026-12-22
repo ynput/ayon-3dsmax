@@ -8,13 +8,13 @@ from typing import Dict, Any
 
 import pymxs
 from pymxs import runtime as rt
-from ayon_core.pipeline.publish import KnownPublishError
+from ayon_core.pipeline.publish import PublishError
 from ayon_max.api import colorspace
 from ayon_max.api.lib import (
     get_max_version,
     get_current_renderer,
     get_vray_settings,
-    get_multipass_setting,
+    is_vray_exr_saverawfile,
 )
 from ayon_max.api.lib_rendersettings import RenderSettings
 from ayon_max.api.lib_renderproducts import RenderProducts
@@ -73,7 +73,11 @@ class CollectRender(pyblish.api.InstancePlugin):
         renderer_name = str(renderer).split(":")[0]
         renderproducts = RenderProducts(context.data["project_settings"])
         img_format = renderproducts.image_format()
-        files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products()
+        expected_frames = instance.data.get("expectedFrameRange", [])
+        custom_frames = instance.data.get("customFrameRange", [])
+        if custom_frames:
+            expected_frames = sorted(set(expected_frames) | set(custom_frames))
+        files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products(expected_frames)
 
 
         camera = rt.viewport.GetCamera()
@@ -86,7 +90,7 @@ class CollectRender(pyblish.api.InstancePlugin):
         if instance.data.get("multiCamera"):
             cameras = instance.data.get("members")
             if not cameras:
-                raise KnownPublishError("There should be at least"
+                raise PublishError("There should be at least"
                                         " one renderable camera in container")
 
             sel_cam = [camera.name for camera in get_cameras_from_node(cameras)]
@@ -106,7 +110,7 @@ class CollectRender(pyblish.api.InstancePlugin):
             instance.data["cameras"] = sel_cam
 
             files_by_aov = renderproducts.get_multiple_render_products(
-                outputs, sel_cam
+                outputs, sel_cam, expected_frames
             )
 
         if "expectedFiles" not in instance.data:
@@ -155,6 +159,10 @@ class CollectRender(pyblish.api.InstancePlugin):
 
         instance.data["renderProducts"] = colorspace_product
 
+        families = list(instance.data.get("families") or [])
+        if product_base_type not in families:
+            families.append(product_base_type)
+
         data = {
             "folderPath": instance.data["folderPath"],
             "productName": str(instance.name),
@@ -164,7 +172,7 @@ class CollectRender(pyblish.api.InstancePlugin):
             "productBaseType": product_base_type,
             "productType": product_type,
             "family": product_base_type,
-            "families": [product_base_type],
+            "families": families,
             "renderer": renderer_name,
             "source": filepath,
             "plugin": "3dsmax",
@@ -178,10 +186,18 @@ class CollectRender(pyblish.api.InstancePlugin):
 
         # sync workfile version
         if self.sync_workfile_version:
-            data["version"] = context.data["version"]
-            for _instance in context:
-                if _instance.data["productBaseType"] == "workfile":
-                    _instance.data["version"] = context.data["version"]
+            version = context.data.get("version")
+            if version is None:
+                self.log.warning(
+                    "Unable to sync workfile version because no context "
+                    "version was found. Make sure the workfile is saved "
+                    "with a version number in its name."
+                )
+            else:
+                data["version"] = version
+                for _instance in context:
+                    if _instance.data["productBaseType"] == "workfile":
+                        _instance.data["version"] = version
 
         instance.data.update(data)
         # TODO: this should be unified with maya and its "multipart" flag
@@ -248,11 +264,12 @@ class CollectRender(pyblish.api.InstancePlugin):
             return renderer.AOVManager.outputPath
         elif renderer_name.startswith("V_Ray_"):
             vr_settings = get_vray_settings(renderer_name, renderer)
-            multipass = get_multipass_setting(renderer_name, project_settings)
-            if multipass and img_format == "exr":
-                return vr_settings.output_rawfilename
-            else:
-                return vr_settings.output_splitfilename
+            if is_vray_exr_saverawfile(img_format, vr_settings):
+                # Raw EXR writes the beauty pass through the raw output.
+                return vr_settings.output_rawfilename or rt.rendOutputFilename
+            # Without the raw output V-Ray writes the beauty pass through
+            # the max render output instead of the split output.
+            return rt.rendOutputFilename
         return rt.rendOutputFilename
 
     def _precollect_required_data(self, instance: pyblish.api.Instance) -> None:
