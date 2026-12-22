@@ -50,6 +50,7 @@ class ExtractAlembic(publish.Extractor,
                      OptionalPyblishPluginMixin):
     order = pyblish.api.ExtractorOrder
     label = "Extract Pointcache"
+    section_label = "Alembic"
     hosts = ["max"]
     families = ["pointcache"]
     optional = True

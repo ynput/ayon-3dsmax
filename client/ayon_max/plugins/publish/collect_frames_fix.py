@@ -41,6 +41,7 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
 
     order = pyblish.api.CollectorOrder + 0.495
     label = "Collect Frames to Fix"
+    section_label = "Frame Range"
     hosts = ["max"]
     targets = ["local"]
     families = ["maxrender"]
