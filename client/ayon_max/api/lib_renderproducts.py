@@ -58,11 +58,6 @@ class RenderProducts(object):
         """
         extension = self.image_format()
 
-        # todo: Support Custom Frames sequences 0,5-10,100-120
-        # we can add filtering frames list to get expected frames list
-        # instead of using start and end frame
-        # but if the custom frame disabled, we can still use start and end frame
-        # to get expected frames list
         render_dict: Dict[str, list[str]] = {}
 
         # Always add beauty pass
