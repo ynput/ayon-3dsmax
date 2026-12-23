@@ -1308,34 +1308,15 @@ def build_general_output_filename(
     return os.path.join(output_dir, filename)
 
 
-def get_expected_frames(instance: pyblish.api.Instance) -> list[int]:
-    """Get expected frames from the instance.
-
-    Args:
-        instance (pyblish.api.Instance): The Pyblish instance.
+def get_scene_render_frames() -> list[int]:
+    """Get the scene render frame range from ``rt.rendStart`` to ``rt.rendEnd``.
 
     Returns:
-        list[int]: A list containing the expected frames. The list is never
-            empty, an unusable custom frame value or scene frame range raises
-            instead.
+        list[int]: A non-empty list of scene render frames.
 
     Raises:
-        PublishError: The custom frame value cannot be parsed, or the
-            scene render frame range is empty or inverted. Both used to end up
-            as a bare `ValueError`/`min()` failure in `CollectFrameRange`,
-            which then left the instance without `frameStartHandle` and
-            `frameEndHandle` and broke every downstream frame range user.
+        PublishError: When the scene render frame range is empty or inverted.
     """
-    frames_str = (instance.data.get("customFrames") or "").strip()
-    if frames_str:
-        frames_list = convert_frames_str_to_list(frames_str)
-        if not frames_list:
-            raise PublishError(
-                f"Custom frame range '{frames_str}' does not contain any "
-                "frame."
-            )
-        return frames_list
-
     frame_start = int(rt.rendStart)
     frame_end = int(rt.rendEnd)
     if frame_end < frame_start:
@@ -1345,6 +1326,46 @@ def get_expected_frames(instance: pyblish.api.Instance) -> list[int]:
             "range or a custom frame range on the instance."
         )
     return list(range(frame_start, frame_end + 1))
+
+
+def get_custom_frames(instance: pyblish.api.Instance) -> Optional[list[int]]:
+    """Parse ``instance.data["customFrames"]`` into a sorted frame list.
+
+    Args:
+        instance (pyblish.api.Instance): The Pyblish instance.
+
+    Returns:
+        Optional[list[int]]: Parsed frame numbers, or ``None`` when no custom
+            frames are specified on the instance.
+
+    Raises:
+        ValueError: When ``customFrames`` cannot be parsed.
+    """
+    frames_str = instance.data.get("customFrames", "")
+    frames_str = frames_str.strip()
+    if not frames_str:
+        return None
+
+    return convert_frames_str_to_list(frames_str)
+
+
+def get_expected_frames(instance: pyblish.api.Instance) -> list[int]:
+    """Get expected frames from the instance.
+
+    Args:
+        instance (pyblish.api.Instance): The Pyblish instance.
+
+    Returns:
+        list[int]: A list containing the expected frames.
+
+    Raises:
+        ValueError: When ``customFrames`` cannot be parsed.
+        PublishError: When the scene render frame range is empty or inverted.
+    """
+    custom_frames = get_custom_frames(instance)
+    if custom_frames is not None:
+        return custom_frames
+    return get_scene_render_frames()
 
 
 def is_vray_exr_saverawfile(image_format: str, vr_settings: Any) -> bool:

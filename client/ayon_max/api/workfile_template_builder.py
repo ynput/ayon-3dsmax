@@ -1,5 +1,4 @@
 """3dsmax workfile template builder implementation"""
-import json
 from pathlib import Path
 
 try:
@@ -64,10 +63,6 @@ class MaxTemplateBuilder(AbstractTemplateBuilder):
             quiet=True,
             includeFullGroup=True
         )
-        max_objects = rt.getLastMergedNodes()
-        if not max_objects:
-            return True
-
         # update imported sets information
         update_content_on_context_change()
         return True
@@ -134,12 +129,9 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
 
         placeholder = rt.Container(name=placeholder_name)
         if parent_object:
-            parent_object.children = placeholder
-            imprinted_placeholder = parent_object.name
-        else:
-            imprinted_placeholder = placeholder.name
+            placeholder.parent = parent_object
 
-        self.imprint(imprinted_placeholder, placeholder_data)
+        imprint(placeholder.name, placeholder_data)
 
     def update_placeholder(self, placeholder_item, placeholder_data):
         node_name = placeholder_item.scene_identifier
@@ -156,14 +148,14 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
             if rt.getUserProp(target_node, key) is not None:
                 rt.deleteUserProp(target_node, key)
 
-        self.imprint(node_name, changed_values)
+        imprint(node_name, changed_values)
 
     def collect_placeholders(self):
         placeholders = []
         nodes_by_identifier = self._collect_scene_placeholders()
         for node_name in nodes_by_identifier.get(self.identifier, []):
             # TODO do data validations and maybe upgrades if they are invalid
-            node = rt.getNodeByName(node_name)
+            node = rt.GetNodeByName(node_name)
             placeholder_data = read(node)
             # Ensure order is converted to int for proper sorting
             if "order" in placeholder_data:
@@ -195,7 +187,9 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
         placeholder_set = rt.getNodeByName(PLACEHOLDER_SET)
         if not placeholder_set:
             placeholder_set = rt.Container(name=PLACEHOLDER_SET)
-        placeholder_set.children = node
+        node_obj = rt.GetNodeByName(node)
+        if node_obj:
+            node_obj.parent = placeholder_set
         placeholder_set.isHidden = True
 
     def delete_placeholder(self, placeholder):
@@ -204,7 +198,7 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
         Used only by PlaceholderCreateMixin and PlaceholderLoadMixin.
         """
         node = placeholder.scene_identifier
-        node_to_removed = rt.getNodeByName(node)
+        node_to_removed = rt.GetNodeByName(node)
         if node_to_removed:
             rt.Delete(node_to_removed)
 
@@ -218,18 +212,6 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
         node = rt.getNodeByName(placeholder.scene_identifier)
         if node is not None:
             rt.select(node)
-
-    def imprint(self, node, data):
-        """Imprint call for placeholder node"""
-
-        # Complicated data that can't be represented as flat 3dsmax attributes
-        # we write to json strings, e.g. multiselection EnumDef
-        for key, value in data.items():
-            if isinstance(value, (list, tuple, dict)):
-                data[key] = "JSON::{}".format(json.dumps(value))
-
-        imprint(node, data)
-
 
 def trigger_on_app_launch() -> None:
     """Build the workfile template during application
