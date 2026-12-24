@@ -65,7 +65,10 @@ class FbxLoader(load.LoaderPlugin):
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
         node = rt.getNodeByName(node_name)
-        namespace, _ = get_namespace(node_name)
+        if node and rt.isValidNode(node):
+            namespace, _ = get_namespace(node_name)
+        else:
+            namespace = container["namespace"]
         if not node or not rt.isValidNode(node):
             node = containerise(
                 container["name"],
