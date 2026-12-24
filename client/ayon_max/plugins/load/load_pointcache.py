@@ -135,12 +135,9 @@ class AbcLoader(load.LoaderPlugin):
         """Update Alembic source path on node and/or its transform."""
         if rt.isProperty(node, "source"):
             node.source = path
-        if (
-            hasattr(node, "transform")
-            and hasattr(node.transform, "controller")
-            and rt.isProperty(node.transform.controller, "source")
-        ):
-            node.transform.controller.source = path
+        controller = getattr(node, "controller", None)
+        if controller is not None and rt.isProperty(controller, "source"):
+            controller.source = path
 
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
