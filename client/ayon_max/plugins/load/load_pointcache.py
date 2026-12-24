@@ -84,10 +84,8 @@ class AbcLoader(load.LoaderPlugin):
                 collected.append(obj)
                 known_sources.update(cls._get_node_sources(rt, obj))
 
-        for root in existing_roots:
-            stack = list(root.Children)
-            while stack:
-                child = stack.pop(0)
+        def _visit(parent):
+            for child in parent.Children:
                 if not rt.isValidNode(child):
                     continue
                 if (
@@ -105,7 +103,10 @@ class AbcLoader(load.LoaderPlugin):
                         continue
                     seen.add(child)
                     collected.append(child)
-                stack = list(child.Children) + stack
+                _visit(child)
+
+        for root in existing_roots:
+            _visit(root)
         return collected
 
     @staticmethod
