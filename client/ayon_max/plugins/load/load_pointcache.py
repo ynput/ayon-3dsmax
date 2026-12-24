@@ -52,22 +52,60 @@ class AbcLoader(load.LoaderPlugin):
             return True
         return False
 
+    @staticmethod
+    def _get_node_sources(rt, node):
+        """Return normalized non-empty Alembic `.source` paths on a node."""
+        sources = set()
+        if rt.isProperty(node, "source"):
+            src = node.source
+            if src:
+                sources.add(os.path.normcase(os.path.normpath(str(src))))
+        controller = getattr(node, "controller", None)
+        if controller is not None and rt.isProperty(controller, "source"):
+            src = controller.source
+            if src:
+                sources.add(os.path.normcase(os.path.normpath(str(src))))
+        return sources
+
     @classmethod
     def _collect_existing_alembic_nodes(cls, rt, tracked, existing_roots):
-        """Collect tracked nodes plus untracked legacy Alembic descendants."""
+        """Collect tracked nodes plus untracked legacy Alembic descendants.
+
+        Skips independently loaded nested `AlembicContainer` subtrees and
+        untracked Alembic nodes belonging to a different `.abc` archive.
+        """
+        tracked_set = set(tracked)
+        known_sources = set()
         collected = []
         seen = set()
         for obj in tracked:
             if rt.isValidNode(obj) and obj not in seen:
                 seen.add(obj)
                 collected.append(obj)
+                known_sources.update(cls._get_node_sources(rt, obj))
+
         for root in existing_roots:
-            for child in cls._list_children(root):
-                if child in seen or not rt.isValidNode(child):
+            stack = list(root.Children)
+            while stack:
+                child = stack.pop(0)
+                if not rt.isValidNode(child):
                     continue
-                if cls._is_alembic_node(rt, child):
+                if (
+                    rt.classOf(child) == rt.AlembicContainer
+                    and child not in tracked_set
+                ):
+                    continue
+                if child not in seen and cls._is_alembic_node(rt, child):
+                    child_sources = cls._get_node_sources(rt, child)
+                    if (
+                        known_sources
+                        and child_sources
+                        and child_sources.isdisjoint(known_sources)
+                    ):
+                        continue
                     seen.add(child)
                     collected.append(child)
+                stack = list(child.Children) + stack
         return collected
 
     @staticmethod
