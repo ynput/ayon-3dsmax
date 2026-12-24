@@ -65,12 +65,11 @@ class TyCacheLoader(load.LoaderPlugin):
         self.update(container, context)
 
     def remove(self, container):
-        """Remove the container."""
+        """Remove the container and its loaded nodes."""
         from pymxs import runtime as rt
 
         node = rt.GetNodeByName(container["instance_node"])
         remove_container_data(node)
-        rt.Delete(node)
 
 
 class TySplineCacheLoader(TyCacheLoader):
@@ -111,10 +110,3 @@ class PointCloudLoader(TyCacheLoader):
     label = "Load Point Cloud"
     extensions = {"prt"}
     postfix = "param"
-
-    def remove(self, container):
-        """Remove the container without deleting the node."""
-        from pymxs import runtime as rt
-
-        node = rt.GetNodeByName(container["instance_node"])
-        remove_container_data(node)
