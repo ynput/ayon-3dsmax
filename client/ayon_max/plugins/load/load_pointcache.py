@@ -227,8 +227,11 @@ class AbcLoader(load.LoaderPlugin):
             reconciled_by_relpath = {(): existing_root}
             unused_new = [new_root]
 
-            for new_node in new_descendants:
-                rel_path = self._relative_path(new_node, new_root, namespace)
+            new_relpaths = [
+                self._relative_path(child, new_root, namespace)
+                for child in new_descendants
+            ]
+            for new_node, rel_path in zip(new_descendants, new_relpaths):
                 new_type = str(rt.classOf(new_node.baseObject))
                 existing_node = None
                 for candidate in existing_by_relpath.get(rel_path, ()):
