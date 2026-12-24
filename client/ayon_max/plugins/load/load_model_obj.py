@@ -4,7 +4,6 @@ from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
     get_namespace,
-    maintained_selection,
     object_transform_set,
     object_transform_restore
 )
@@ -15,6 +14,7 @@ from ayon_max.api.pipeline import (
     remove_container_data
 )
 from ayon_core.pipeline import load
+from ayon_core.pipeline.load import LoadError
 
 
 class ObjLoader(load.LoaderPlugin):
@@ -35,7 +35,7 @@ class ObjLoader(load.LoaderPlugin):
         filepath = os.path.normpath(self.filepath_from_context(context))
         self.log.debug("Executing command to import..")
 
-        rt.Execute(f'importFile @"{filepath}" #noPrompt using:ObjImp')
+        rt.importFile(filepath, rt.name("noPrompt"), using=rt.ObjImp)
 
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
@@ -45,6 +45,8 @@ class ObjLoader(load.LoaderPlugin):
         )
         # create "missing" container for obj import
         selections = rt.GetCurrentSelection()
+        if not selections:
+            raise LoadError("Something failed when loading OBJ.")
         # get current selection
         for selection in selections:
             selection.name = f"{namespace}:{selection.name}"
@@ -64,6 +66,8 @@ class ObjLoader(load.LoaderPlugin):
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
         node = rt.getNodeByName(node_name)
+        if not node:
+            node = rt.Container(name=node_name)
         namespace, _ = get_namespace(node_name)
         node_list = get_previous_loaded_object(node)
         rt.Select(node_list)
@@ -73,17 +77,17 @@ class ObjLoader(load.LoaderPlugin):
             if rt.isValidNode(prev_obj):
                 rt.Delete(prev_obj)
 
-        rt.Execute(f'importFile @"{path}" #noPrompt using:ObjImp')
+        rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
         # get current selection
         selections = rt.GetCurrentSelection()
+        if not selections:
+            raise LoadError("Something failed when updating OBJ.")
         for selection in selections:
             selection.name = f"{namespace}:{selection.name}"
             # keep every part under the container, see 'load'
             selection.parent = node
             object_transform_restore(selection, transform_data)
         update_custom_attribute_data(node, selections)
-        with maintained_selection():
-            rt.Select(node)
 
         lib.imprint(container["instance_node"], {
             "representation": repre_entity["id"],
