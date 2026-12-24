@@ -4,7 +4,6 @@ from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
     get_namespace,
-    maintained_selection,
     object_transform_set,
     object_transform_restore
 )
@@ -15,6 +14,7 @@ from ayon_max.api.pipeline import (
     remove_container_data
 )
 from ayon_core.pipeline import load
+from ayon_core.pipeline.load import LoadError
 
 
 class ObjLoader(load.LoaderPlugin):
@@ -35,7 +35,11 @@ class ObjLoader(load.LoaderPlugin):
         filepath = os.path.normpath(self.filepath_from_context(context))
         self.log.debug("Executing command to import..")
 
-        rt.Execute(f'importFile @"{filepath}" #noPrompt using:ObjImp')
+        nodes_before = set(rt.rootNode.Children)
+        rt.importFile(filepath, rt.name("noPrompt"), using=rt.ObjImp)
+        selections = list(set(rt.rootNode.Children) - nodes_before)
+        if not selections:
+            raise LoadError("Something failed when loading OBJ.")
 
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
@@ -43,9 +47,6 @@ class ObjLoader(load.LoaderPlugin):
             prefix=f"{folder_name}_",
             suffix="_",
         )
-        # create "missing" container for obj import
-        selections = rt.GetCurrentSelection()
-        # get current selection
         for selection in selections:
             selection.name = f"{namespace}:{selection.name}"
         container = containerise(
@@ -64,26 +65,36 @@ class ObjLoader(load.LoaderPlugin):
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
         node = rt.getNodeByName(node_name)
+        if not node or not rt.isValidNode(node):
+            raise LoadError(f"Container node '{node_name}' not found.")
         namespace, _ = get_namespace(node_name)
         node_list = get_previous_loaded_object(node)
-        rt.Select(node_list)
-        previous_objects = rt.GetCurrentSelection()
+        previous_objects = [
+            obj for obj in node_list if rt.isValidNode(obj)
+        ]
         transform_data = object_transform_set(previous_objects)
+
+        nodes_before = set(rt.rootNode.Children)
+        imported = rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
+        selections = list(set(rt.rootNode.Children) - nodes_before)
+        if not imported:
+            for selection in selections:
+                if rt.isValidNode(selection):
+                    rt.Delete(selection)
+            raise LoadError(f"3ds Max failed to import OBJ '{path}'.")
+        if not selections:
+            raise LoadError(f"Importing OBJ '{path}' added no root-level nodes.")
+
         for prev_obj in previous_objects:
             if rt.isValidNode(prev_obj):
                 rt.Delete(prev_obj)
 
-        rt.Execute(f'importFile @"{path}" #noPrompt using:ObjImp')
-        # get current selection
-        selections = rt.GetCurrentSelection()
         for selection in selections:
             selection.name = f"{namespace}:{selection.name}"
             # keep every part under the container, see 'load'
             selection.parent = node
             object_transform_restore(selection, transform_data)
         update_custom_attribute_data(node, selections)
-        with maintained_selection():
-            rt.Select(node)
 
         lib.imprint(container["instance_node"], {
             "representation": repre_entity["id"],
