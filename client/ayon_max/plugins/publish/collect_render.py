@@ -8,7 +8,6 @@ from typing import Dict, Any
 
 import pymxs
 from pymxs import runtime as rt
-from ayon_core.pipeline.publish import PublishError
 from ayon_max.api import colorspace
 from ayon_max.api.lib import (
     get_max_version,
@@ -16,7 +15,6 @@ from ayon_max.api.lib import (
     get_vray_settings,
     is_vray_exr_saverawfile,
 )
-from ayon_max.api.lib_rendersettings import RenderSettings
 from ayon_max.api.lib_renderproducts import RenderProducts
 
 
@@ -77,9 +75,6 @@ class CollectRender(pyblish.api.InstancePlugin):
         custom_frames = instance.data.get("customFrameRange", [])
         if custom_frames:
             expected_frames = sorted(set(expected_frames) | set(custom_frames))
-        files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products(expected_frames)
-
-
         camera = rt.viewport.GetCamera()
         camera_list = get_cameras_from_node(instance.data.get("members"))
         if camera_list:
@@ -87,31 +82,10 @@ class CollectRender(pyblish.api.InstancePlugin):
 
         instance.data["cameras"] = [camera.name] if camera else None        # noqa
 
-        if instance.data.get("multiCamera"):
-            cameras = instance.data.get("members")
-            if not cameras:
-                raise PublishError("There should be at least"
-                                        " one renderable camera in container")
-
-            sel_cam = [camera.name for camera in get_cameras_from_node(cameras)]
-
-            render_output = self.get_render_output(
-                renderer,
-                renderer_name,
-                img_format,
-                context.data["project_settings"]
-            )
-            render_dir = os.path.dirname(render_output)
-            render_settings = RenderSettings(data=instance.data)
-            outputs = render_settings.batch_render_layers_by_multi_camera(
-                render_dir, sel_cam
-            )
-
-            instance.data["cameras"] = sel_cam
-
-            files_by_aov = renderproducts.get_multiple_render_products(
-                outputs, sel_cam, expected_frames
-            )
+        camera_name = camera.name if len(camera_list) > 1 and camera else ""
+        files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products(
+            expected_frames, camera=camera_name
+        )
 
         if "expectedFiles" not in instance.data:
             instance.data["expectedFiles"] = list()
