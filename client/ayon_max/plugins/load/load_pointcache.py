@@ -5,7 +5,12 @@ import os
 from ayon_core.pipeline import load
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api import lib
-from ayon_max.api.lib import unique_namespace
+from ayon_max.api.lib import (
+    get_namespace,
+    object_transform_restore,
+    object_transform_set,
+    unique_namespace,
+)
 from ayon_max.api.pipeline import (
     containerise,
     get_previous_loaded_object,
@@ -27,11 +32,8 @@ class AbcLoader(load.LoaderPlugin):
     label = "Load Alembic"
     reset_playback_type = True
 
-    def load(self, context, name=None, namespace=None, data=None):
-        from pymxs import runtime as rt
-
-        file_path = os.path.normpath(self.filepath_from_context(context))
-
+    def _import_alembic(self, rt, file_path, name, namespace):
+        """Import an Alembic file and return its namespaced hierarchy."""
         abc_before = {
             c
             for c in rt.rootNode.Children
@@ -56,13 +58,6 @@ class AbcLoader(load.LoaderPlugin):
             raise LoadError("Something failed when loading Alembic.")
 
         abc_container = abc_containers.pop()
-
-        folder_name = context["folder"]["name"]
-        namespace = unique_namespace(
-            name + "_",
-            prefix=f"{folder_name}_",
-            suffix="_",
-        )
         abc_objects = []
         for abc_object in self._list_children(abc_container):
             if (
@@ -76,6 +71,19 @@ class AbcLoader(load.LoaderPlugin):
         # Rename the abc container with namespace
         abc_container.name = f"{namespace}:{name}"
         abc_objects.append(abc_container)
+        return abc_objects
+
+    def load(self, context, name=None, namespace=None, data=None):
+        from pymxs import runtime as rt
+
+        file_path = os.path.normpath(self.filepath_from_context(context))
+        folder_name = context["folder"]["name"]
+        namespace = unique_namespace(
+            name + "_",
+            prefix=f"{folder_name}_",
+            suffix="_",
+        )
+        abc_objects = self._import_alembic(rt, file_path, name, namespace)
 
         return containerise(
             name, abc_objects, context,
@@ -87,23 +95,28 @@ class AbcLoader(load.LoaderPlugin):
 
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))
-        node = rt.GetNodeByName(container["instance_node"])
-        abc_containers = [
-            n
-            for n in get_previous_loaded_object(node)
-            if rt.isValidNode(n) and rt.ClassOf(n) == rt.AlembicContainer
+        node_name = container["instance_node"]
+        node = rt.GetNodeByName(node_name)
+        if not node or not rt.isValidNode(node):
+            raise LoadError(f"Container node '{node_name}' not found.")
+
+        namespace, name = get_namespace(node_name)
+        prev_objects = [
+            obj for obj in get_previous_loaded_object(node)
+            if rt.isValidNode(obj)
         ]
+        transform_data = object_transform_set(prev_objects)
 
-        updated_objects = []
-        for abc_container in abc_containers:
-            for child in self._list_children(abc_container):
-                if rt.isProperty(child, "source"):
-                    child.source = path
-                updated_objects.append(child)
-            updated_objects.append(abc_container)
+        updated_objects = self._import_alembic(rt, path, name, namespace)
 
-        if updated_objects:
-            update_custom_attribute_data(node, updated_objects)
+        for prev_obj in prev_objects:
+            if rt.isValidNode(prev_obj):
+                rt.Delete(prev_obj)
+
+        for abc_obj in updated_objects:
+            object_transform_restore(abc_obj, transform_data)
+
+        update_custom_attribute_data(node, updated_objects)
 
         lib.imprint(container["instance_node"], {
             "representation": repre_entity["id"],
