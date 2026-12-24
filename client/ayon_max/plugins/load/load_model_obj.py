@@ -75,10 +75,15 @@ class ObjLoader(load.LoaderPlugin):
         transform_data = object_transform_set(previous_objects)
 
         nodes_before = set(rt.rootNode.Children)
-        rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
+        imported = rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
         selections = list(set(rt.rootNode.Children) - nodes_before)
+        if not imported:
+            for selection in selections:
+                if rt.isValidNode(selection):
+                    rt.Delete(selection)
+            raise LoadError(f"3ds Max failed to import OBJ '{path}'.")
         if not selections:
-            raise LoadError("Something failed when updating OBJ.")
+            raise LoadError(f"Importing OBJ '{path}' added no root-level nodes.")
 
         for prev_obj in previous_objects:
             if rt.isValidNode(prev_obj):
