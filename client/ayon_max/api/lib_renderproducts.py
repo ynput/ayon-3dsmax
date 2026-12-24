@@ -268,7 +268,7 @@ class RenderProducts(object):
         directory = file_path.parent
         filename = file_path.name
         name, ext = os.path.splitext(filename)
-        name = name.lstrip(".")
+        name = name.strip(".")
         aov_name = aov_name.strip()
         for frame in frames:
             parts = [name]

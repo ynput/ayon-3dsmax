@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 import pyblish.api
 import ayon_api
-from typing import Dict, Any
+from typing import Dict
 
 import pymxs
 from pymxs import runtime as rt
@@ -12,8 +12,6 @@ from ayon_max.api import colorspace
 from ayon_max.api.lib import (
     get_max_version,
     get_current_renderer,
-    get_vray_settings,
-    is_vray_exr_saverawfile,
 )
 from ayon_max.api.lib_renderproducts import RenderProducts
 
@@ -75,14 +73,24 @@ class CollectRender(pyblish.api.InstancePlugin):
         custom_frames = instance.data.get("customFrameRange", [])
         if custom_frames:
             expected_frames = sorted(set(expected_frames) | set(custom_frames))
+        render_instances = [
+            inst for inst in context
+            if inst.data.get("productBaseType") == "maxrender"
+            or "maxrender" in (inst.data.get("families") or [])
+        ]
         camera = rt.viewport.GetCamera()
-        camera_list = get_cameras_from_node(instance.data.get("members"))
+        camera_list = get_cameras_from_node(instance.data.get("members") or [])
         if camera_list:
             camera = camera_list[-1]
 
         instance.data["cameras"] = [camera.name] if camera else None        # noqa
 
-        camera_name = camera.name if len(camera_list) > 1 and camera else ""
+        camera_name = (
+            camera.name if len(render_instances) > 1 and camera else ""
+        )
+        instance.data["cameraFilenameTag"] = (
+            camera_name.replace(":", "_") if camera_name else ""
+        )
         files_by_aov: Dict[str, list[str]] = renderproducts.get_render_products(
             expected_frames, camera=camera_name
         )
@@ -212,39 +220,6 @@ class CollectRender(pyblish.api.InstancePlugin):
             "sceneView": view,
             "colorspace": colorspace_mgr.RenderingColorSpace
         }
-
-    def get_render_output(
-            self,
-            renderer: Any,
-            renderer_name: str,
-            img_format: str,
-            project_settings: Dict
-        ) -> str:
-        """Get render output path for the given renderer and instance.
-
-        Args:
-            renderer (Any, rt.Renderers.current): The renderer to get the
-                output path from.
-            renderer_name (str): The name of the renderer.
-            img_format (str): The image format.
-            project_settings (Dict): The project settings.
-
-        Returns:
-            str: The render output path.
-        """
-        if renderer_name == "Redshift_Renderer":
-            return rt.rendOutputFilename
-        elif renderer_name == "Arnold_Renderer":
-            return renderer.AOVManager.outputPath
-        elif renderer_name.startswith("V_Ray_"):
-            vr_settings = get_vray_settings(renderer_name, renderer)
-            if is_vray_exr_saverawfile(img_format, vr_settings):
-                # Raw EXR writes the beauty pass through the raw output.
-                return vr_settings.output_rawfilename or rt.rendOutputFilename
-            # Without the raw output V-Ray writes the beauty pass through
-            # the max render output instead of the split output.
-            return rt.rendOutputFilename
-        return rt.rendOutputFilename
 
     def _precollect_required_data(self, instance: pyblish.api.Instance) -> None:
         """Ensure required data is present.

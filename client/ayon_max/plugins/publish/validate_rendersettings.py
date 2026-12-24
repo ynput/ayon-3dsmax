@@ -1,5 +1,5 @@
 import os
-from typing import Optional, Any
+from typing import Any
 
 import pyblish.api
 from pymxs import runtime as rt
@@ -132,8 +132,6 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
         cls,
         directory: str,
         workfile_pattern: str,
-        multi_camera: bool = False,
-        cameras: Optional[list[str]] = None,
         sync_current_workfile_name: bool = True,
     ) -> list[tuple[str, str]]:
         """Get the invalid render element directory settings.
@@ -141,10 +139,6 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
         Args:
             directory (str): render directory to validate
             workfile_pattern (str): workfile name pattern to validate
-            multi_camera (bool, optional): Whether multi-camera is enabled.
-            Defaults to False.
-            cameras (Optional[list[str]], optional): The list of camera
-                names to validate. Defaults to None.
             sync_current_workfile_name (bool, optional): Whether to sync workfile name.
                 Defaults to True.
 
@@ -214,15 +208,11 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
                 "images would not be written to disk.",
             ))
 
-        multicam = instance.data.get("multiCamera", False)
-        cameras = instance.data.get("cameras", [])
         sync_current_workfile = instance.data.get("sync_current_workfile_name", True)
         invalid.extend(
             cls.get_invalid_renderoutput(
                 image_format,
                 workfile_pattern,
-                multicam=multicam,
-                cameras=cameras,
                 sync_current_workfile=sync_current_workfile,
             )
         )
@@ -252,8 +242,6 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
                 cls.get_invalid_render_element_directory(
                     render_element_dir,
                     workfile_pattern,
-                    multi_camera=multicam,
-                    cameras=cameras,
                     sync_current_workfile_name=sync_current_workfile,
                 )
             )
@@ -276,15 +264,6 @@ class ValidateGenericRenderSetting(pyblish.api.InstancePlugin,
     def repair(cls, instance: pyblish.api.Instance) -> None:
         renderer, renderer_name = cls._get_renderer_data(instance)
         if not cls._matches_renderer_name(renderer_name):
-            return
-
-        if instance.data.get("multiCamera"):
-            project_settings = instance.context.data["project_settings"]
-            render_settings = RenderSettings(
-                project_settings=project_settings,
-                data=instance.data
-            )
-            render_settings.render_output()
             return
 
         cls.repair_generic_render_settings(instance, renderer_name, renderer)
