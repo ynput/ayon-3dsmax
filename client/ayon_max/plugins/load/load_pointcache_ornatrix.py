@@ -82,15 +82,15 @@ class OxAbcLoader(load.LoaderPlugin):
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
-        namespace, name = get_namespace(node_name)
         node = rt.getNodeByName(node_name)
-        node_list = get_previous_loaded_object(node)
-        rt.Select(node_list)
-        selections = rt.getCurrentSelection()
-        transform_data = object_transform_set(selections)
-        for prev_obj in selections:
-            if rt.isValidNode(prev_obj):
-                rt.Delete(prev_obj)
+        if not node or not rt.isValidNode(node):
+            raise LoadError(f"Container node '{node_name}' not found.")
+        namespace, name = get_namespace(node_name)
+        prev_objects = [
+            obj for obj in get_previous_loaded_object(node)
+            if rt.isValidNode(obj)
+        ]
+        transform_data = object_transform_set(prev_objects)
 
         ox_before = {
             obj
@@ -98,7 +98,7 @@ class OxAbcLoader(load.LoaderPlugin):
             if str(rt.ClassOf(obj)).startswith("Ox_")
         }
 
-        rt.AlembicImport.ImportToRoot = False
+        rt.AlembicImport.ImportToRoot = True
         rt.AlembicImport.CustomAttributes = True
         rt.importFile(
             path, rt.name("noPrompt"),
@@ -115,10 +115,12 @@ class OxAbcLoader(load.LoaderPlugin):
                 "Something failed when updating Ornatrix Alembic."
             )
 
+        for prev_obj in prev_objects:
+            if rt.isValidNode(prev_obj):
+                rt.Delete(prev_obj)
+
         ox_abc_objects = []
         for abc in scene_object:
-            if rt.isValidNode(node):
-                abc.Parent = node
             abc.name = f"{namespace}:{abc.name}"
             ox_abc_objects.append(abc)
             object_transform_restore(abc, transform_data)
