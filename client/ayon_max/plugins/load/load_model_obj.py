@@ -35,7 +35,11 @@ class ObjLoader(load.LoaderPlugin):
         filepath = os.path.normpath(self.filepath_from_context(context))
         self.log.debug("Executing command to import..")
 
+        nodes_before = set(rt.rootNode.Children)
         rt.importFile(filepath, rt.name("noPrompt"), using=rt.ObjImp)
+        selections = list(set(rt.rootNode.Children) - nodes_before)
+        if not selections:
+            raise LoadError("Something failed when loading OBJ.")
 
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
@@ -43,11 +47,6 @@ class ObjLoader(load.LoaderPlugin):
             prefix=f"{folder_name}_",
             suffix="_",
         )
-        # create "missing" container for obj import
-        selections = rt.GetCurrentSelection()
-        if not selections:
-            raise LoadError("Something failed when loading OBJ.")
-        # get current selection
         for selection in selections:
             selection.name = f"{namespace}:{selection.name}"
         container = containerise(
@@ -66,22 +65,25 @@ class ObjLoader(load.LoaderPlugin):
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
         node = rt.getNodeByName(node_name)
-        if not node:
-            node = rt.Container(name=node_name)
+        if not node or not rt.isValidNode(node):
+            raise LoadError(f"Container node '{node_name}' not found.")
         namespace, _ = get_namespace(node_name)
         node_list = get_previous_loaded_object(node)
-        rt.Select(node_list)
-        previous_objects = rt.GetCurrentSelection()
+        previous_objects = [
+            obj for obj in node_list if rt.isValidNode(obj)
+        ]
         transform_data = object_transform_set(previous_objects)
+
+        nodes_before = set(rt.rootNode.Children)
+        rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
+        selections = list(set(rt.rootNode.Children) - nodes_before)
+        if not selections:
+            raise LoadError("Something failed when updating OBJ.")
+
         for prev_obj in previous_objects:
             if rt.isValidNode(prev_obj):
                 rt.Delete(prev_obj)
 
-        rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
-        # get current selection
-        selections = rt.GetCurrentSelection()
-        if not selections:
-            raise LoadError("Something failed when updating OBJ.")
         for selection in selections:
             selection.name = f"{namespace}:{selection.name}"
             # keep every part under the container, see 'load'
