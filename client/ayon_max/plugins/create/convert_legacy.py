@@ -58,20 +58,49 @@ class MaxLegacyConvertor(ProductConvertorPlugin):
     def convert(self):
         """Convert all legacy products to current.
 
-        It is enough to add `creator_identifier` and `instance_node`.
+        It is enough to add `creator_identifier` and `instance_node`, and
+        migrate legacy `maxrender` render instances to `renderlayer`.
 
         """
         if not self.legacy_instances:
             return
 
         for old_creator_id, instance_nodes in self.legacy_instances.items():
-            if old_creator_id in self.old_ids_mapping:
+            if old_creator_id == "maxrender":
                 for instance_node in instance_nodes:
-                    new_creator_id = self.old_ids_mapping[old_creator_id]
+                    self._convert_legacy_render_product_base_type(
+                        instance_node
+                    )
+            elif old_creator_id in self.old_ids_mapping:
+                new_creator_id = self.old_ids_mapping[old_creator_id]
+                for instance_node in instance_nodes:
                     self.log.info(
                         "Converting {} to {}".format(instance_node,
                                                      new_creator_id)
                     )
-                    imprint(instance_node, data={
-                        "creator_identifier": new_creator_id
-                    })
+                    data = {"creator_identifier": new_creator_id}
+                    if new_creator_id == "io.ayon.creators.max.render":
+                        self._convert_legacy_render_product_base_type(
+                            instance_node, data=data
+                        )
+                    else:
+                        imprint(instance_node, data=data)
+
+    def _convert_legacy_render_product_base_type(
+        self, instance_node, data=None
+    ):
+        """Convert a legacy `maxrender` instance to `renderlayer`."""
+        imprint_data = dict(data) if data else {}
+        imprint_data["productBaseType"] = "renderlayer"
+        if rt is not None:
+            node = rt.GetNodeByName(instance_node)
+            product_type = (
+                rt.GetUserProp(node, "productType") if node else None
+            )
+            if not product_type or product_type == "maxrender":
+                imprint_data["productType"] = "renderlayer"
+        self.log.info(
+            "Converting legacy render %s to productBaseType 'renderlayer'",
+            instance_node,
+        )
+        imprint(instance_node, data=imprint_data)

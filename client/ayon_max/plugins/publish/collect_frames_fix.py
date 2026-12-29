@@ -44,12 +44,14 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
     section_label = "Frame Range"
     hosts = ["max"]
     targets = ["local"]
-    families = ["maxrender"]
+    families = ["maxrender", "renderlayer"]
     settings_category = "max"
 
     rewrite_version = False
 
     def process(self, instance):
+        if instance.data.get("productBaseType") != "maxrender":
+            return
         attribute_values = self.get_attr_values_from_data(instance.data)
         frames_to_fix = attribute_values.get("frames_to_fix", "")
         rewrite_version = bool(
@@ -465,6 +467,9 @@ class CollectFramesFixDefMax(pyblish.api.InstancePlugin,
                 continue
             if (render_instance.data.get("instance_node")
                     != instance.data.get("instance_node")):
+                continue
+            if (render_instance.data.get("cameras")
+                    != instance.data.get("cameras")):
                 continue
             render_instances.append(render_instance)
         return render_instances

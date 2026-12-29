@@ -29,7 +29,7 @@ class ValidateFrameRange(pyblish.api.InstancePlugin,
 
     label = "Validate Frame Range"
     order = ValidateContentsOrder
-    families = ["camera", "maxrender",
+    families = ["camera", "maxrender", "renderlayer",
                 "pointcache", "pointcloud",
                 "review", "redshiftproxy"]
     hosts = ["max"]

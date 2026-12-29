@@ -281,10 +281,23 @@ class MaxCreatorBase(object):
 
         for i in cached_instances:
             creator_id = rt.GetUserProp(i, "creator_identifier")
+            product_base_type = rt.GetUserProp(i, "productBaseType")
+            product_type = rt.GetUserProp(i, "productType")
             if creator_id and "openpype" in creator_id:
                 # Legacy creator instance
                 shared_data["max_cached_legacy_instances"].setdefault(
                     creator_id, []).append(i.name)
+            elif (
+                creator_id == "io.ayon.creators.max.render"
+                and (
+                    product_base_type == "maxrender"
+                    or (not product_base_type and product_type == "maxrender")
+                    or (not product_base_type and not product_type)
+                )
+            ):
+                # Legacy render instance using old `maxrender` product base type
+                shared_data["max_cached_legacy_instances"].setdefault(
+                    "maxrender", []).append(i.name)
             else:
                 shared_data["max_cached_instances"].setdefault(
                     creator_id, []).append(i.name)

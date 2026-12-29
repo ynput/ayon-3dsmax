@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """Collect Render"""
 from __future__ import annotations
+import copy
 import os
 import pyblish.api
 import ayon_api
@@ -10,6 +11,7 @@ import pymxs
 from pymxs import runtime as rt
 from ayon_max.api import colorspace
 from ayon_max.api.lib import (
+    get_ayon_data,
     get_max_version,
     get_current_renderer,
 )
@@ -17,7 +19,10 @@ from ayon_max.api.lib_renderproducts import RenderProducts
 
 
 def get_cameras_from_node(members) -> list:
-    """Get camera from instance members.
+    """Get deduplicated camera nodes from instance members.
+
+    Excludes camera target nodes (`rt.Targetobject`) for Physical/Target
+    cameras by checking membership in `rt.Camera.classes`.
 
     Args:
         members (list): The list of instance members.
@@ -26,14 +31,131 @@ def get_cameras_from_node(members) -> list:
         list: A list of camera objects.
     """
     cameras = []
+    seen = set()
+
+    def _add_if_camera(node):
+        if node is None:
+            return
+        if rt.classOf(node) not in rt.Camera.classes:
+            return
+        key = getattr(node, "handle", node.name)
+        if key not in seen:
+            seen.add(key)
+            cameras.append(node)
+
     for member in members:
-        if rt.classOf(member) in rt.Camera.classes:
-            cameras.append(member)
+        if member is None:
+            continue
+        _add_if_camera(member)
         if hasattr(member, "children"):
             for child in member.children:
-                if rt.classOf(child) in rt.Camera.classes:
-                    cameras.append(child)
+                _add_if_camera(child)
     return cameras
+
+
+def _copy_instance_data(source_data: dict) -> dict:
+    """Shallow-copy instance data while deepcopying nested dict/list fields."""
+    copied = dict(source_data)
+    for key in ("families", "creator_attributes", "publish_attributes"):
+        if key in source_data:
+            copied[key] = copy.deepcopy(source_data[key])
+    if "transientData" in source_data:
+        copied["transientData"] = dict(source_data["transientData"])
+    return copied
+
+
+class CollectRenderCameras(pyblish.api.InstancePlugin):
+    """Spawn per-camera `maxrender` instances from `renderlayer` containers.
+
+    Runs before `CollectInstanceEntities` (`CollectorOrder - 0.4`) and
+    `CollectRenderedFiles` (`CollectorOrder - 0.2`) so every spawned render
+    instance has its final `folderPath`, `task`, and `productName` before
+    entity and rendered-file collection.
+    """
+
+    order = pyblish.api.CollectorOrder - 0.49
+    label = "Collect 3dsmax Render Cameras"
+    hosts = ["max"]
+    families = ["renderlayer"]
+
+    def process(self, instance):
+        context = instance.context
+        members = self._get_container_members(instance)
+        cameras = get_cameras_from_node(members)
+        if not cameras:
+            viewport_camera = rt.viewport.GetCamera()
+            cameras = [viewport_camera] if viewport_camera is not None else [None]
+
+        base_product_name = str(
+            instance.data.get("productName") or instance.name
+        )
+        base_variant = instance.data.get("variant", "")
+        base_product_type = instance.data.get("productType")
+        if (
+            not base_product_type
+            or base_product_type == instance.data.get("productBaseType")
+        ):
+            base_product_type = "maxrender"
+
+        base_families = [
+            fam for fam in (instance.data.get("families") or [])
+            if fam != "renderlayer"
+        ]
+        if "maxrender" not in base_families:
+            base_families.insert(0, "maxrender")
+
+        multi_camera = len(cameras) > 1
+        for camera_node in cameras:
+            if multi_camera:
+                camera_clean = camera_node.name.replace(":", "_")
+                cam_product_name = f"{base_product_name}_{camera_clean}"
+                cam_variant = (
+                    f"{base_variant}_{camera_clean}"
+                    if base_variant
+                    else camera_clean
+                )
+                cam_label = cam_product_name
+            else:
+                cam_product_name = base_product_name
+                cam_variant = base_variant
+                cam_label = instance.data.get("label") or cam_product_name
+            cam_instance = context.create_instance(cam_product_name)
+            cam_data = _copy_instance_data(instance.data)
+            cam_data.update({
+                "name": cam_product_name,
+                "label": cam_label,
+                "productName": cam_product_name,
+                "variant": cam_variant,
+                "productBaseType": "maxrender",
+                "productType": base_product_type,
+                "family": "maxrender",
+                "families": list(base_families),
+                "cameras": [camera_node.name] if camera_node is not None else None,
+                "members": [camera_node] if camera_node is not None else [],
+            })
+            cam_instance.data.update(cam_data)
+
+        # Remove the parent `renderlayer` container instance so Deadline global
+        # farm plugins (which match `renderlayer` in FARM_FAMILIES) only run
+        # on the spawned `maxrender` instances.
+        context.remove(instance)
+
+    @staticmethod
+    def _get_container_members(instance) -> list:
+        """Read member nodes directly from the instance container modifier."""
+        instance_node = instance.data.get("instance_node")
+        if not instance_node:
+            return []
+        container = rt.GetNodeByName(instance_node)
+        if not container or not container.modifiers:
+            return []
+        ayon_data = get_ayon_data(container.modifiers[0])
+        if not ayon_data:
+            return []
+        return [
+            member.node for member in ayon_data.all_handles
+            if member is not None and member.node is not None
+        ]
 
 
 class CollectRender(pyblish.api.InstancePlugin):
@@ -78,15 +200,25 @@ class CollectRender(pyblish.api.InstancePlugin):
             if inst.data.get("productBaseType") == "maxrender"
             or "maxrender" in (inst.data.get("families") or [])
         ]
-        camera = rt.viewport.GetCamera()
-        camera_list = get_cameras_from_node(instance.data.get("members") or [])
-        if camera_list:
-            camera = camera_list[-1]
-
-        instance.data["cameras"] = [camera.name] if camera else None        # noqa
+        existing_cameras = instance.data.get("cameras") or []
+        if existing_cameras:
+            camera_name_raw = existing_cameras[0]
+        else:
+            camera = rt.viewport.GetCamera()
+            camera_list = get_cameras_from_node(
+                instance.data.get("members") or []
+            )
+            if camera_list:
+                camera = camera_list[-1]
+            camera_name_raw = camera.name if camera else ""
+            instance.data["cameras"] = (
+                [camera_name_raw] if camera_name_raw else None
+            )
 
         camera_name = (
-            camera.name if len(render_instances) > 1 and camera else ""
+            camera_name_raw
+            if len(render_instances) > 1 and camera_name_raw
+            else ""
         )
         instance.data["cameraFilenameTag"] = (
             camera_name.replace(":", "_") if camera_name else ""
