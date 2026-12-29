@@ -1,6 +1,15 @@
 import os
 from qtpy import QtWidgets, QtCore
 from ayon_core.lib.attribute_definitions import EnumDef
+from ayon_core.ui.components import (
+    AYButton,
+    AYComboBox,
+    AYContainer,
+    AYHBoxLayout,
+    AYLabel,
+    AYVBoxLayout,
+)
+from ayon_core.ui.style_types import get_ayon_style
 from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
@@ -22,53 +31,86 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
     duplicate options for importing Max objects when updating
     or switching assets.
     """
+    def closeEvent(self, event):
+        if self.material_option is None:
+            self.material_option = "promptMtlDups"
+        super().closeEvent(event)
+
     def __init__(self, material_options):
-        super(MaterialDupOptionsWindow, self).__init__()
-        self.setWindowFlags(self.windowFlags() | QtCore.Qt.FramelessWindowHint)
+        super().__init__()
+        self.setWindowTitle("Material Duplicate Options")
+        self.setStyle(get_ayon_style())
 
         self.material_option = None
         self.material_options = material_options
 
         self.widgets = {
-            "label": QtWidgets.QLabel(
-                "Select material duplicate options before loading the max scene."),
-            "material_options_list": QtWidgets.QListWidget(),
-            "warning": QtWidgets.QLabel("No material options selected!"),
-            "buttons": QtWidgets.QWidget(),
-            "okButton": QtWidgets.QPushButton("Ok"),
-            "cancelButton": QtWidgets.QPushButton("Cancel")
+            "label": AYLabel(
+                "Select material duplicate options before loading the "
+                "max scene."),
+            "material_options": AYComboBox(
+                items=[{"text": value} for value in material_options.values()],
+                placeholder="Select a material duplicate option...",
+            ),
+            "warning": AYLabel("No material options selected!"),
+            "ok_button": AYButton("Ok", variant=AYButton.Variants.Filled),
+            "cancel_button": AYButton("Cancel"),
         }
-        for key, value in material_options.items():
-            item = QtWidgets.QListWidgetItem(value)
-            self.widgets["material_options_list"].addItem(item)
-            item.setData(QtCore.Qt.UserRole, key)
+        self.widgets["ok_button"].setDefault(True)
+        self.widgets["warning"].setVisible(False)
+        for index, key in enumerate(material_options.keys()):
+            self.widgets["material_options"].setItemData(
+                index, key, QtCore.Qt.UserRole
+            )
+        self.widgets["material_options"].setCurrentIndex(-1)
         # Build buttons.
-        layout = QtWidgets.QHBoxLayout(self.widgets["buttons"])
-        layout.addWidget(self.widgets["okButton"])
-        layout.addWidget(self.widgets["cancelButton"])
+        buttons_layout = AYHBoxLayout()
+        buttons_layout.addStretch(1)
+        buttons_layout.addWidget(self.widgets["ok_button"])
+        buttons_layout.addWidget(self.widgets["cancel_button"])
         # Build layout.
-        layout = QtWidgets.QVBoxLayout(self)
-        layout.addWidget(self.widgets["label"])
-        layout.addWidget(self.widgets["material_options_list"])
-        layout.addWidget(self.widgets["buttons"])
+        outer_layout = AYVBoxLayout(self, margin=0, spacing=0)
+        container = AYContainer(
+            self,
+            layout=AYContainer.Layout.VBox,
+            variant=AYContainer.Variants.Default,
+            layout_margin=10,
+            layout_spacing=8,
+        )
+        outer_layout.addWidget(container)
+        container.add_widget(self.widgets["label"])
+        container.add_widget(self.widgets["material_options"])
+        container.add_widget(self.widgets["warning"])
+        container.add_layout(buttons_layout)
 
-        self.widgets["okButton"].pressed.connect(self.on_ok_pressed)
-        self.widgets["cancelButton"].pressed.connect(self.on_cancel_pressed)
-        self.widgets["material_options_list"].itemPressed.connect(
-            self.on_material_options_pressed)
+        self.widgets["ok_button"].clicked.connect(self.on_ok_pressed)
+        self.widgets["cancel_button"].clicked.connect(self.on_cancel_pressed)
+        self.widgets["material_options"].currentIndexChanged.connect(
+            self.on_material_options_changed)
 
-    def on_material_options_pressed(self, item):
-        self.material_option = item.data(QtCore.Qt.UserRole)
+    def on_material_options_changed(self, index):
+        if index < 0:
+            self.material_option = None
+            return
+        self.material_option = self.widgets["material_options"].itemData(
+            index, QtCore.Qt.UserRole
+        )
+        self.widgets["warning"].setVisible(False)
 
     def on_ok_pressed(self):
         if self.material_option is None:
             self.widgets["warning"].setVisible(True)
             return
-        self.close()
+        self.accept()
 
     def on_cancel_pressed(self):
+        self.reject()
+
+    def reject(self):
+        # Cancel, closing the window and Esc fall back to the default
+        # duplicate option.
         self.material_option = "promptMtlDups"
-        self.close()
+        super().reject()
 
 class MaxSceneLoader(load.LoaderPlugin):
     """Max Scene Loader."""
@@ -149,8 +191,8 @@ class MaxSceneLoader(load.LoaderPlugin):
         material_option = self.mtl_dup_default
         if not is_headless():
             window = MaterialDupOptionsWindow(self.mtl_dup_enum_dict)
-            window.exec_()
-            material_option = window.material_option
+            if window.exec_() == QtWidgets.QDialog.Accepted:
+                material_option = window.material_option
         rt.MergeMaxFile(path, rt.Name(material_option), quiet=True)
 
         current_max_objects = rt.getLastMergedNodes()
