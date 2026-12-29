@@ -60,18 +60,22 @@ class CreateReviewModel(BaseSettingsModel):
     percentSize: float = SettingsField(100.0, title="Percent of Output")
     keep_images: bool = SettingsField(False, title="Keep Image Sequences")
     image_format: str = SettingsField(
+        "",
         enum_resolver=image_format_enum,
         title="Image Format Options"
     )
     visual_style: str = SettingsField(
+        "",
         enum_resolver=visual_style_enum,
         title="Preference"
     )
     viewport_preset: str = SettingsField(
+        "",
         enum_resolver=preview_preset_enum,
         title="Preview Preset"
     )
     anti_aliasing: str = SettingsField(
+        "",
         enum_resolver=anti_aliasing_enum,
         title="Anti-aliasing Quality"
     )

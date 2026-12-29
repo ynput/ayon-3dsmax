@@ -1,7 +1,6 @@
 import os
 import pyblish.api
 from ayon_core.pipeline import publish
-from ayon_max.api.lib import set_viewport_type
 from ayon_max.api.preview_animation import (
     render_preview_animation
 )
@@ -36,17 +35,16 @@ class ExtractReviewAnimation(publish.Extractor):
 
         review_camera = instance.data["review_camera"]
         viewport_options = instance.data.get("viewport_options", {})
-        with set_viewport_type():
-            files = render_preview_animation(
-                filepath,
-                ext,
-                review_camera,
-                start,
-                end,
-                percentSize=instance.data["percentSize"],
-                width=instance.data["resolutionWidth"],
-                height=instance.data["resolutionHeight"],
-                viewport_options=viewport_options)
+        files = render_preview_animation(
+            filepath,
+            ext,
+            review_camera,
+            start,
+            end,
+            percentSize=instance.data["percentSize"],
+            width=instance.data["resolutionWidth"],
+            height=instance.data["resolutionHeight"],
+            viewport_options=viewport_options)
 
         filenames = [os.path.basename(path) for path in files]
 
