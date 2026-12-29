@@ -16,8 +16,8 @@ from ayon_core.pipeline.workfile.workfile_template_builder import (
 )
 from ayon_core.tools.workfile_template_build import (
     WorkfileBuildPlaceholderDialog,
+    open_template_ui
 )
-from ayon_core.tools.workfile_template_build import open_template_ui
 
 from .lib import (
     imprint,
@@ -32,6 +32,7 @@ PLACEHOLDER_SET = "PLACEHOLDERS_SET"
 
 class MaxTemplateBuilder(AbstractTemplateBuilder):
     """Concrete implementation of AbstractTemplateBuilder for 3dsmax"""
+
     def import_template(self, path):
         """Import template into current scene.
         Block if a template is already loaded.
@@ -65,6 +66,10 @@ class MaxTemplateBuilder(AbstractTemplateBuilder):
         # update imported sets information
         update_content_on_context_change()
         return True
+
+    def get_selected_placeholder_identifiers(self):
+        """Return selected nodes so the tool can follow 3ds Max selection."""
+        return [node.name for node in rt.getCurrentSelection() or []]
 
 
 class MaxPlaceholderPlugin(PlaceholderPlugin):
@@ -197,6 +202,16 @@ class MaxPlaceholderPlugin(PlaceholderPlugin):
         if node_to_removed:
             rt.Delete(node_to_removed)
 
+    def select_placeholder(self, placeholder):
+        """Select placeholder node in the scene.
+
+        Args:
+            placeholder (PlaceholderItem): Placeholder item to select.
+
+        """
+        node = rt.getNodeByName(placeholder.scene_identifier)
+        if node is not None:
+            rt.select(node)
 
 def trigger_on_app_launch() -> None:
     """Build the workfile template during application
@@ -233,6 +248,30 @@ def update_workfile_template(*args) -> None:
     """Update the workfile template for 3ds Max."""
     builder = MaxTemplateBuilder(registered_host())
     builder.rebuild_template()
+
+
+def show_template_builder(*args) -> None:
+    """Show the workfile template builder tool for 3ds Max.
+
+    The window is reused when it was opened before. The placeholder that is
+    selected in the scene is selected in the tool.
+    """
+    from ayon_core.tools.workfile_template_build import (
+        show_workfile_template_builder,
+    )
+
+    builder = MaxTemplateBuilder(registered_host())
+    window = show_workfile_template_builder(
+        builder, parent=get_main_window()
+    )
+    # Added in a later ayon-core version than the tool itself
+    select_placeholder = getattr(window, "select_placeholder", None)
+    if select_placeholder is None:
+        return
+
+    for node in rt.getCurrentSelection() or []:
+        if select_placeholder(node.name):
+            break
 
 
 def open_template(*args) -> None:
