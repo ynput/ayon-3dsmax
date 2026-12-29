@@ -13,9 +13,33 @@ from ayon_core.pipeline import (
     CreatorError,
     AYON_INSTANCE_ID,
     AVALON_INSTANCE_ID,
+    load,
 )
 
-from .lib import imprint, lsattr, read, get_tyflow_export_operators
+from .lib import (
+    imprint,
+    lsattr,
+    read,
+    get_tyflow_export_operators,
+    undo_chunk,
+)
+
+
+class MaxLoader(load.LoaderPlugin):
+    """Loader that runs ``load`` and ``update`` in one undo chunk.
+
+    Subclasses define ``load`` and ``update`` as usual. Each method is
+    wrapped in ``undo_chunk`` so the whole operation can be undone in a
+    single step.
+    """
+
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        for method_name in ("load", "update"):
+            method = cls.__dict__.get(method_name)
+            if callable(method):
+                setattr(cls, method_name, undo_chunk(method))
+
 
 MS_CUSTOM_ATTRIB = """attributes "AYONData"
 (

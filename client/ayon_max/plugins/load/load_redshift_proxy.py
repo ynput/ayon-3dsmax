@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api.pipeline import (
     containerise,
@@ -12,13 +12,14 @@ from ayon_max.api.pipeline import (
 from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
-    get_plugins
+    get_plugins,
 )
 
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class RedshiftProxyLoader(load.LoaderPlugin):
+class RedshiftProxyLoader(MaxLoader):
     """Load rs files with Redshift Proxy"""
 
     label = "Load Redshift Proxy"

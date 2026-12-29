@@ -17,10 +17,11 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
 
 
-class ModelUSDLoader(load.LoaderPlugin):
+
+class ModelUSDLoader(MaxLoader):
     """Loading model with the USD loader."""
 
     product_base_types = {"model"}

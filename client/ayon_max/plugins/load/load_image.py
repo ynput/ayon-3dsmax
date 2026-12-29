@@ -1,6 +1,6 @@
 import os
 import contextlib
-from ayon_core.pipeline import load, get_current_host_name
+from ayon_core.pipeline import get_current_host_name
 from ayon_core.pipeline.load import LoadError
 
 from ayon_core.lib.attribute_definitions import EnumDef
@@ -23,9 +23,10 @@ from ayon_max.api.lib import (
     maintained_sme_view_nodes_selection,
 )
 from pymxs import runtime as rt
+from ayon_max.api.plugin import MaxLoader
 
 
-class ImageLoader(load.LoaderPlugin):
+class ImageLoader(MaxLoader):
     """Loading image files to Slate Material Editor."""
 
     product_base_types = {"render", "image", "plate", "texture"}
@@ -81,6 +82,7 @@ class ImageLoader(load.LoaderPlugin):
             raise LoadError(f"Unsupported bitmap type: {bitmap_type}")
 
         return texture_node
+
 
     def load(self, context, name=None, namespace=None, options=None):
         file_path = os.path.normpath(self.filepath_from_context(context))

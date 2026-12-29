@@ -5,18 +5,22 @@ Because of limited api, alembics can be only loaded, but not easily updated.
 
 """
 import os
-from ayon_core.pipeline import load
+
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api import lib, maintained_selection
-from ayon_max.api.lib import unique_namespace, reset_frame_range
+from ayon_max.api.lib import (
+    unique_namespace,
+    reset_frame_range,
+)
 from ayon_max.api.pipeline import (
     containerise,
     get_previous_loaded_object,
     remove_container_data
 )
+from ayon_max.api.plugin import MaxLoader
 
 
-class AbcLoader(load.LoaderPlugin):
+class AbcLoader(MaxLoader):
     """Alembic loader."""
 
     product_base_types = {"camera", "animation", "pointcache"}

@@ -14,7 +14,8 @@ from ayon_max.api.pipeline import (
     update_custom_attribute_data,
     remove_container_data
 )
-from ayon_core.pipeline import load
+from ayon_max.api.plugin import MaxLoader
+
 
 
 class MaterialDupOptionsWindow(QtWidgets.QDialog):
@@ -70,7 +71,7 @@ class MaterialDupOptionsWindow(QtWidgets.QDialog):
         self.material_option = "promptMtlDups"
         self.close()
 
-class MaxSceneLoader(load.LoaderPlugin):
+class MaxSceneLoader(MaxLoader):
     """Max Scene Loader."""
 
     product_base_types = {
