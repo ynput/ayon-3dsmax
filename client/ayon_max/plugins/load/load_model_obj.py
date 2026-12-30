@@ -76,7 +76,10 @@ class ObjLoader(load.LoaderPlugin):
 
         nodes_before = set(rt.rootNode.Children)
         imported = rt.importFile(path, rt.name("noPrompt"), using=rt.ObjImp)
-        selections = list(set(rt.rootNode.Children) - nodes_before)
+        selections = [
+            child for child in rt.rootNode.Children
+            if child not in nodes_before
+        ]
         if not imported:
             for selection in selections:
                 if rt.isValidNode(selection):
