@@ -19,19 +19,25 @@ from ayon_max.api.pipeline import (
 class FbxLoader(load.LoaderPlugin):
     """Fbx Loader."""
 
-    product_base_types = {"camera"}
+    product_base_types = {"camera", "model"}
     product_types = product_base_types
-    label = "Load Camera (Fbx)"
+    label = "Load FBX"
     representations = {"*"}
     extensions = {"fbx"}
     order = -9
     icon = "code-fork"
     color = "white"
 
-    def _set_import_params(self, rt, is_update=False):
-        mode = "merge" if is_update else "create"
-        rt.FBXImporterSetParam("Animation", True)
-        rt.FBXImporterSetParam("Cameras", True)
+    def _set_import_params(self, rt, context, is_update=False):
+        product_entity = context["product"]
+        product_base_type = (
+            product_entity.get("productBaseType")
+            or product_entity.get("productType")
+        )
+        is_model = product_base_type == "model"
+        mode = "merge" if (is_update and not is_model) else "create"
+        rt.FBXImporterSetParam("Animation", not is_model)
+        rt.FBXImporterSetParam("Cameras", not is_model)
         rt.FBXImporterSetParam("Mode", rt.Name(mode))
         rt.FBXImporterSetParam("Preserveinstances", True)
 
@@ -39,7 +45,7 @@ class FbxLoader(load.LoaderPlugin):
         from pymxs import runtime as rt
 
         filepath = os.path.normpath(self.filepath_from_context(context))
-        self._set_import_params(rt, is_update=False)
+        self._set_import_params(rt, context, is_update=False)
         rt.importFile(filepath, rt.name("noPrompt"), using=rt.FBXIMP)
 
         folder_name = context["folder"]["name"]
@@ -87,7 +93,7 @@ class FbxLoader(load.LoaderPlugin):
             if rt.isValidNode(prev_fbx_obj):
                 rt.Delete(prev_fbx_obj)
 
-        self._set_import_params(rt, is_update=True)
+        self._set_import_params(rt, context, is_update=True)
         rt.importFile(path, rt.name("noPrompt"), using=rt.FBXIMP)
 
         current_fbx_objects = rt.GetCurrentSelection()
@@ -114,14 +120,7 @@ class FbxLoader(load.LoaderPlugin):
 
 
 class FbxModelLoader(FbxLoader):
-    """Fbx Model Loader."""
+    """Backwards-compatibility shim for existing scenes."""
 
-    product_base_types = {"model"}
-    product_types = product_base_types
-    label = "Load Model (Fbx)"
-
-    def _set_import_params(self, rt, is_update=False):
-        rt.FBXImporterSetParam("Animation", False)
-        rt.FBXImporterSetParam("Cameras", False)
-        rt.FBXImporterSetParam("Mode", rt.Name("create"))
-        rt.FBXImporterSetParam("Preserveinstances", True)
+    product_base_types = set()
+    product_types = set()
