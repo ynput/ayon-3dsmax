@@ -32,6 +32,32 @@ class OxAbcLoader(load.LoaderPlugin):
     color = "orange"
     postfix = "param"
 
+    @staticmethod
+    def _get_ornatrix_nodes():
+        return [
+            obj
+            for obj in rt.rootNode.Children
+            if str(rt.ClassOf(obj)).startswith("Ox_")
+        ]
+
+    def _import_ornatrix(self, file_path):
+        """Import the file and return the newly created Ornatrix nodes."""
+        nodes_before = set(self._get_ornatrix_nodes())
+
+        rt.AlembicImport.ImportToRoot = True
+        rt.AlembicImport.CustomAttributes = True
+        rt.importFile(
+            file_path, rt.name("noPrompt"),
+            using=rt.Ornatrix_Alembic_Importer)
+
+        nodes = [
+            obj for obj in self._get_ornatrix_nodes()
+            if obj not in nodes_before
+        ]
+        if not nodes:
+            raise LoadError(f"No Ornatrix nodes imported from: {file_path}")
+        return nodes
+
     def load(self, context, name=None, namespace=None, data=None):
         plugin_list = get_plugins()
         if "ephere.plugins.autodesk.max.ornatrix.dlo" not in plugin_list:
@@ -39,17 +65,7 @@ class OxAbcLoader(load.LoaderPlugin):
                             "found/installed in Max yet..")
 
         file_path = os.path.normpath(self.filepath_from_context(context))
-        rt.AlembicImport.ImportToRoot = True
-        rt.AlembicImport.CustomAttributes = True
-        rt.importFile(
-            file_path, rt.name("noPrompt"),
-            using=rt.Ornatrix_Alembic_Importer)
-
-        scene_object = []
-        for obj in rt.rootNode.Children:
-            obj_type = rt.ClassOf(obj)
-            if str(obj_type).startswith("Ox_"):
-                scene_object.append(obj)
+        ox_nodes = self._import_ornatrix(file_path)
 
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
@@ -57,13 +73,11 @@ class OxAbcLoader(load.LoaderPlugin):
             prefix=f"{folder_name}_",
             suffix="_",
         )
-        abc_container = []
-        for abc in scene_object:
-            abc.name = f"{namespace}:{abc.name}"
-            abc_container.append(abc)
+        for ox_node in ox_nodes:
+            ox_node.name = f"{namespace}:{ox_node.name}"
 
         return containerise(
-            name, abc_container, context,
+            name, ox_nodes, context,
             namespace, loader=self.__class__.__name__
         )
 
@@ -71,34 +85,27 @@ class OxAbcLoader(load.LoaderPlugin):
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
-        namespace, name = get_namespace(node_name)
         node = rt.getNodeByName(node_name)
-        node_list = get_previous_loaded_object(node)
-        rt.Select(node_list)
-        selections = rt.getCurrentSelection()
-        transform_data = object_transform_set(selections)
-        for prev_obj in selections:
+        if not node or not rt.isValidNode(node):
+            raise LoadError(f"Container node '{node_name}' not found.")
+        namespace, name = get_namespace(node_name)
+        prev_objects = [
+            obj for obj in get_previous_loaded_object(node)
+            if rt.isValidNode(obj)
+        ]
+        transform_data = object_transform_set(prev_objects)
+
+        # Import first so the previous nodes are kept if the import fails
+        ox_nodes = self._import_ornatrix(path)
+
+        for prev_obj in prev_objects:
             if rt.isValidNode(prev_obj):
                 rt.Delete(prev_obj)
 
-        rt.AlembicImport.ImportToRoot = False
-        rt.AlembicImport.CustomAttributes = True
-        rt.importFile(
-            path, rt.name("noPrompt"),
-            using=rt.Ornatrix_Alembic_Importer)
-
-        scene_object = []
-        for obj in rt.rootNode.Children:
-            obj_type = rt.ClassOf(obj)
-            if str(obj_type).startswith("Ox_"):
-                scene_object.append(obj)
-        ox_abc_objects = []
-        for abc in scene_object:
-            abc.Parent = container
-            abc.name = f"{namespace}:{abc.name}"
-            ox_abc_objects.append(abc)
-            object_transform_restore(abc, transform_data)
-        update_custom_attribute_data(node, ox_abc_objects)
+        for ox_node in ox_nodes:
+            ox_node.name = f"{namespace}:{ox_node.name}"
+            object_transform_restore(ox_node, transform_data)
+        update_custom_attribute_data(node, ox_nodes)
         lib.imprint(container["instance_node"], {
             "representation": repre_entity["id"],
             "project_name": context["project"]["name"]
@@ -108,6 +115,5 @@ class OxAbcLoader(load.LoaderPlugin):
         self.update(container, context)
 
     def remove(self, container):
-        from pymxs import runtime as rt
         node = rt.GetNodeByName(container["instance_node"])
         remove_container_data(node)
