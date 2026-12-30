@@ -109,4 +109,3 @@ class PointCloudLoader(TyCacheLoader):
     product_types = product_base_types
     label = "Load Point Cloud"
     extensions = {"prt"}
-    postfix = "param"
