@@ -1092,9 +1092,7 @@ def maintained_tyflow_vdb_export(operator, filepath):
     """Set the TyFlow 'Export VDB' operator up for an export.
 
     The operator is switched to 'auto export' mode and pointed to the
-    output path for the duration of the context. Other 'Export VDB'
-    operators in the scene are temporarily disabled, so they do not write
-    into their previous output paths while the animation is played.
+    output path for the duration of the context.
 
     Args:
         operator (rt.MXSWrapperBase): TyFlow 'Export VDB' operator.
@@ -1105,24 +1103,14 @@ def maintained_tyflow_vdb_export(operator, filepath):
         for prop in ("autoExport", "filename")
         if rt.hasProperty(operator, prop)
     }
-    other_operators = [
-        other_operator
-        for other_operator in get_tyflow_export_operators(
-            operator_type="exportVDB")
-        if other_operator.name != operator.name
-        and rt.hasProperty(other_operator, "autoExport")
-        and rt.getProperty(other_operator, "autoExport")
-    ]
     try:
-        for other_operator in other_operators:
-            rt.setProperty(other_operator, "autoExport", False)
-        rt.setProperty(operator, "autoExport", True)
-        rt.setProperty(operator, "filename", filepath.replace("\\", "/"))
+        if rt.hasProperty(operator, "autoExport"):
+            rt.setProperty(operator, "autoExport", True)
+        if rt.hasProperty(operator, "filename"):
+            rt.setProperty(operator, "filename", filepath.replace("\\", "/"))
         yield
 
     finally:
-        for other_operator in other_operators:
-            rt.setProperty(other_operator, "autoExport", True)
         for prop, value in previous_settings.items():
             rt.setProperty(operator, prop, value)
 
