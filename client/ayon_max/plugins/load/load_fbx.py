@@ -1,6 +1,7 @@
 import os
 
 from ayon_core.pipeline import load
+from ayon_core.pipeline.load import LoadError
 from ayon_max.api import lib
 from ayon_max.api.lib import (
     unique_namespace,
@@ -39,7 +40,6 @@ class FbxLoader(load.LoaderPlugin):
         rt.FBXImporterSetParam("Animation", not is_model)
         rt.FBXImporterSetParam("Cameras", not is_model)
         rt.FBXImporterSetParam("Mode", rt.Name(mode))
-        rt.FBXImporterSetParam("Preserveinstances", True)
 
     def load(self, context, name=None, namespace=None, data=None):
         from pymxs import runtime as rt
@@ -71,23 +71,14 @@ class FbxLoader(load.LoaderPlugin):
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
         node = rt.getNodeByName(node_name)
-        if node and rt.isValidNode(node):
-            namespace, _ = get_namespace(node_name)
-        else:
-            namespace = container["namespace"]
         if not node or not rt.isValidNode(node):
-            node = containerise(
-                container["name"],
-                [],
-                context,
-                namespace,
-                loader=self.__class__.__name__,
-            )
-            node.name = node_name
+            raise LoadError(f"Container node '{node_name}' not found.")
+        namespace, _ = get_namespace(node_name)
 
-        node_list = get_previous_loaded_object(node)
-        rt.Select(node_list)
-        prev_fbx_objects = rt.GetCurrentSelection()
+        prev_fbx_objects = [
+            obj for obj in get_previous_loaded_object(node)
+            if rt.isValidNode(obj)
+        ]
         transform_data = object_transform_set(prev_fbx_objects)
         for prev_fbx_obj in prev_fbx_objects:
             if rt.isValidNode(prev_fbx_obj):
@@ -107,6 +98,7 @@ class FbxLoader(load.LoaderPlugin):
         lib.imprint(container["instance_node"], {
             "representation": repre_entity["id"],
             "project_name": context["project"]["name"],
+            "loader": FbxLoader.__name__,
         })
 
     def switch(self, container, context):
@@ -122,5 +114,7 @@ class FbxLoader(load.LoaderPlugin):
 class FbxModelLoader(FbxLoader):
     """Backwards-compatibility shim for existing scenes."""
 
-    product_base_types = set()
-    product_types = set()
+    product_base_types = {"model"}
+    product_types = product_base_types
+    label = "Load FBX (legacy)"
+    order = -8
