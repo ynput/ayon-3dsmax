@@ -13,6 +13,7 @@ class CollectTyFlowData(pyblish.api.InstancePlugin,
 
     order = pyblish.api.CollectorOrder - 0.49
     label = "Collect tyCache attribute Data"
+    section_label = "tyFlow"
     hosts = ['max']
     families = ["tyflow"]
     validate_tycache_frame_range = True
