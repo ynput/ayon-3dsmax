@@ -12,7 +12,11 @@ from ayon_max.api.pipeline import (
     remove_container_data,
     update_custom_attribute_data,
 )
-from pymxs import runtime as rt
+try:
+    from pymxs import runtime as rt
+
+except ImportError:
+    rt = None
 
 
 class AbcLoader(load.LoaderPlugin):
