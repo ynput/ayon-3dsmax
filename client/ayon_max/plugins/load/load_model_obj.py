@@ -37,9 +37,12 @@ class ObjLoader(load.LoaderPlugin):
 
         nodes_before = set(rt.rootNode.Children)
         rt.importFile(filepath, rt.name("noPrompt"), using=rt.ObjImp)
-        selections = list(set(rt.rootNode.Children) - nodes_before)
+        selections = [
+            node for node in rt.rootNode.Children
+            if node not in nodes_before
+        ]
         if not selections:
-            raise LoadError("Something failed when loading OBJ.")
+            raise LoadError(f"Importing OBJ '{filepath}' added no nodes.")
 
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
