@@ -153,7 +153,9 @@ class AbcLoader(load.LoaderPlugin):
 
 
 class ModelAbcLoader(AbcLoader):
-    """Backwards-compatibility shim for existing scenes."""
+    """Backwards-compatibility shim for existing scenes.
+    Would be removed in future versions of the addon.
+    """
 
     product_base_types = set()
     product_types = product_base_types
