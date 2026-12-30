@@ -5,13 +5,14 @@ import os
 from ayon_core.pipeline import load
 from ayon_core.pipeline.load import LoadError
 from ayon_max.api import lib
-from ayon_max.api.lib import unique_namespace
+from ayon_max.api.lib import get_all_children, unique_namespace
 from ayon_max.api.pipeline import (
     containerise,
     get_previous_loaded_object,
     remove_container_data,
     update_custom_attribute_data,
 )
+from pymxs import runtime as rt
 
 
 class AbcLoader(load.LoaderPlugin):
@@ -22,117 +23,41 @@ class AbcLoader(load.LoaderPlugin):
     order = -10
     icon = "code-fork"
     color = "orange"
-    product_base_types = {"camera", "animation", "pointcache"}
+    product_base_types = {"camera", "animation", "pointcache", "model"}
     product_types = product_base_types
     label = "Load Alembic"
-    reset_playback_type = True
 
     @staticmethod
-    def _is_alembic_node(rt, node):
-        """Return True if a 3ds Max node is driven by Alembic."""
-        if rt.isProperty(node, "source"):
-            return True
-        if rt.classOf(node) == rt.AlembicContainer:
-            return True
-        if str(rt.classOf(node)).startswith("Alembic"):
-            return True
-        if (
-            hasattr(node, "baseObject")
-            and str(rt.classOf(node.baseObject)).startswith("Alembic")
-        ):
-            return True
-        controller = getattr(node, "controller", None)
-        if (
-            controller is not None
-            and (
-                rt.isProperty(controller, "source")
-                or str(rt.classOf(controller)).startswith("Alembic")
-            )
-        ):
-            return True
-        return False
-
-    @staticmethod
-    def _get_node_sources(rt, node):
-        """Return normalized non-empty Alembic `.source` paths on a node."""
-        sources = set()
-        if rt.isProperty(node, "source"):
-            src = node.source
-            if src:
-                sources.add(os.path.normcase(os.path.normpath(str(src))))
-        controller = getattr(node, "controller", None)
-        if controller is not None and rt.isProperty(controller, "source"):
-            src = controller.source
-            if src:
-                sources.add(os.path.normcase(os.path.normpath(str(src))))
-        return sources
+    def _iter_alembic_targets(nodes):
+        """Yield nodes and controllers that read from an Alembic file."""
+        for node in nodes:
+            for target in (node, getattr(node, "controller", None)):
+                if target is not None and rt.isProperty(target, "source"):
+                    yield target
 
     @classmethod
-    def _collect_existing_alembic_nodes(cls, rt, tracked, existing_roots):
-        """Collect tracked nodes plus untracked legacy Alembic descendants.
-
-        Skips independently loaded nested `AlembicContainer` subtrees and
-        untracked Alembic nodes belonging to a different `.abc` archive.
-        """
-        tracked_set = set(tracked)
-        known_sources = set()
-        collected = []
-        seen = set()
-        for obj in tracked:
-            if rt.isValidNode(obj) and obj not in seen:
-                seen.add(obj)
-                collected.append(obj)
-                known_sources.update(cls._get_node_sources(rt, obj))
-
-        def _visit(parent):
-            for child in parent.Children:
-                if not rt.isValidNode(child):
-                    continue
-                if (
-                    rt.classOf(child) == rt.AlembicContainer
-                    and child not in tracked_set
-                ):
-                    continue
-                if child not in seen and cls._is_alembic_node(rt, child):
-                    child_sources = cls._get_node_sources(rt, child)
-                    if (
-                        known_sources
-                        and child_sources
-                        and child_sources.isdisjoint(known_sources)
-                    ):
-                        continue
-                    seen.add(child)
-                    collected.append(child)
-                _visit(child)
-
-        for root in existing_roots:
-            _visit(root)
-        return collected
-
-    @staticmethod
-    def _set_playback_type(rt, node):
-        """Reset playbackType to 0 on node and/or its controller."""
-        if rt.isProperty(node, "playbackType"):
-            node.playbackType = 0
-        controller = getattr(node, "controller", None)
-        if (
-            controller is not None
-            and rt.isProperty(controller, "playbackType")
-        ):
-            controller.playbackType = 0
-
-    @staticmethod
-    def _update_node_source(rt, node, path):
-        """Update Alembic source path on node and/or its controller."""
-        if rt.isProperty(node, "source"):
-            node.source = path
-        controller = getattr(node, "controller", None)
-        if controller is not None and rt.isProperty(controller, "source"):
-            controller.source = path
+    def _get_alembic_descendants(cls, parent):
+        """Return Alembic nodes below parent, excluding other caches."""
+        nodes = []
+        for child in parent.Children:
+            if not rt.isValidNode(child):
+                continue
+            if rt.classOf(child) == rt.AlembicContainer:
+                continue
+            controller = getattr(child, "controller", None)
+            is_alembic = (
+                str(rt.classOf(child.baseObject)).startswith("Alembic")
+                or (
+                    controller is not None
+                    and str(rt.classOf(controller)).startswith("Alembic")
+                )
+            )
+            if is_alembic:
+                nodes.append(child)
+            nodes.extend(cls._get_alembic_descendants(child))
+        return nodes
 
     def load(self, context, name=None, namespace=None, data=None):
-        from pymxs import runtime as rt
-
         file_path = os.path.normpath(self.filepath_from_context(context))
         folder_name = context["folder"]["name"]
         namespace = unique_namespace(
@@ -148,6 +73,8 @@ class AbcLoader(load.LoaderPlugin):
         }
 
         rt.AlembicImport.ImportToRoot = False
+        # The importer overwrites the scene frame range when enabled
+        rt.AlembicImport.FitTimeRange = False
         rt.AlembicImport.CustomAttributes = True
         rt.AlembicImport.UVs = True
         rt.AlembicImport.VertexColors = True
@@ -165,12 +92,12 @@ class AbcLoader(load.LoaderPlugin):
             raise LoadError("Something failed when loading Alembic.")
 
         abc_container = abc_containers.pop()
-        abc_descendants = []
-        for abc_object in self._list_children(abc_container):
-            if self.reset_playback_type:
-                self._set_playback_type(rt, abc_object)
+        abc_descendants = get_all_children(abc_container)
+        for target in self._iter_alembic_targets(abc_descendants):
+            if rt.isProperty(target, "playbackType"):
+                target.playbackType = 0
+        for abc_object in abc_descendants:
             abc_object.name = f"{namespace}:{abc_object.name}"
-            abc_descendants.append(abc_object)
 
         # Rename the abc container with namespace
         abc_container.name = f"{namespace}:{name}"
@@ -182,8 +109,6 @@ class AbcLoader(load.LoaderPlugin):
         )
 
     def update(self, container, context):
-        from pymxs import runtime as rt
-
         repre_entity = context["representation"]
         path = os.path.normpath(self.filepath_from_context(context))
         node_name = container["instance_node"]
@@ -191,22 +116,24 @@ class AbcLoader(load.LoaderPlugin):
         if not node or not rt.isValidNode(node):
             raise LoadError(f"Container node '{node_name}' not found.")
 
-        tracked = [
+        members = [
             obj for obj in get_previous_loaded_object(node)
             if rt.isValidNode(obj)
         ]
-        existing_roots = [
-            obj for obj in tracked
-            if rt.classOf(obj) == rt.AlembicContainer
-        ]
-        updated_objects = self._collect_existing_alembic_nodes(
-            rt, tracked, existing_roots
-        )
+        # Containers loaded with older versions of the addon only track the
+        # first level of the hierarchy
+        tracked = set(members)
+        for obj in tracked:
+            if rt.classOf(obj) == rt.AlembicContainer:
+                members.extend(
+                    child for child in self._get_alembic_descendants(obj)
+                    if child not in tracked
+                )
 
-        for obj in updated_objects:
-            self._update_node_source(rt, obj, path)
+        for target in self._iter_alembic_targets(members):
+            target.source = path
 
-        update_custom_attribute_data(node, updated_objects)
+        update_custom_attribute_data(node, members)
 
         lib.imprint(container["instance_node"], {
             "representation": repre_entity["id"],
@@ -217,35 +144,12 @@ class AbcLoader(load.LoaderPlugin):
         self.update(container, context)
 
     def remove(self, container):
-        from pymxs import runtime as rt
-
         node = rt.GetNodeByName(container["instance_node"])
         remove_container_data(node)
 
-    @classmethod
-    def _list_children(cls, node):
-        children = []
-        for child in node.Children:
-            children.append(child)
-            children.extend(cls._list_children(child))
-        return children
-
-    @classmethod
-    def get_container_children(cls, parent, type_name):
-        from pymxs import runtime as rt
-
-        filtered = []
-        for child in cls._list_children(parent):
-            class_type = str(rt.classOf(child.baseObject))
-            if class_type == type_name:
-                filtered.append(child)
-        return filtered
-
 
 class ModelAbcLoader(AbcLoader):
-    """Loading model with the Alembic loader."""
+    """Backwards-compatibility shim for existing scenes."""
 
-    product_base_types = {"model"}
+    product_base_types = set()
     product_types = product_base_types
-    label = "Load Model with Alembic"
-    reset_playback_type = False
