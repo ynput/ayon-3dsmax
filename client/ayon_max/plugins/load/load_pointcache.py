@@ -79,6 +79,8 @@ class AbcLoader(load.LoaderPlugin):
         rt.AlembicImport.ImportToRoot = False
         # The importer overwrites the scene frame range when enabled
         rt.AlembicImport.FitTimeRange = False
+        # The importer overwrites the scene frame range when enabled
+        rt.AlembicImport.FitTimeRange = False
         rt.AlembicImport.CustomAttributes = True
         rt.AlembicImport.UVs = True
         rt.AlembicImport.VertexColors = True
