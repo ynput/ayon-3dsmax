@@ -20,11 +20,18 @@ class CollectMembers(pyblish.api.InstancePlugin):
 
     def process(self, instance):
         if instance.data["productBaseType"] in FILTER_PRODUCT_BASE_TYPES:
-                self.log.debug(
-                    "Skipping Collecting Members for "
-                    f"{instance.data['productBaseType']} product base type."
-                )
-                return
+            self.log.debug(
+                "Skipping Collecting Members for "
+                f"{instance.data['productBaseType']} product base type."
+            )
+            return
+
+        if "members" in instance.data:
+            self.log.debug(
+                "Members already collected for "
+                f"{instance.data.get('productName')}, skipping."
+            )
+            return
 
         elif instance.data.get("instance_node"):
             container = rt.GetNodeByName(instance.data["instance_node"])

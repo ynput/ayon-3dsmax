@@ -17,7 +17,7 @@ class ValidateRenderableCamera(pyblish.api.InstancePlugin,
     """
 
     order = pyblish.api.ValidatorOrder
-    families = ["maxrender"]
+    families = ["maxrender", "renderlayer"]
     hosts = ["max"]
     label = "Renderable Camera"
     optional = True

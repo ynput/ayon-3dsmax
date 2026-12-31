@@ -1,5 +1,4 @@
 import os
-from typing import Optional
 
 import pyblish.api
 from pymxs import runtime as rt
@@ -132,8 +131,6 @@ class ValidateRenderSettingsBase(object):
         cls,
         image_format: str,
         workfile_pattern: str,
-        multicam: bool = False,
-        cameras: Optional[list[str]] = None,
         sync_current_workfile: bool = True,
     ) -> list[tuple[str, str]]:
         """Get the invalid render output settings.
@@ -141,10 +138,6 @@ class ValidateRenderSettingsBase(object):
         Args:
             image_format (str): The image format to validate.
             workfile_pattern (str): The workfile pattern to validate.
-            multicam (bool, optional): Whether multi-camera is enabled.
-                Defaults to False.
-            cameras (Optional[list[str]], optional): The list of camera names
-                to validate. Defaults to None.
             sync_current_workfile (bool, optional): Whether to validate against the current
                 workfile name pattern. Defaults to True.
 
